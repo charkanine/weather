@@ -44,6 +44,7 @@ svg{color:var(--accent);display:block}
 .refresh{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--dim);font-size:17px;flex-wrap:wrap}
 details.alert{background:var(--blaze);color:#000;border-radius:16px;margin-top:12px}
 .alert summary{padding:14px 16px;font-weight:800;min-height:48px;cursor:pointer}
+.quip{display:block;font-weight:600;margin-top:4px}
 .alert div{padding:0 16px 16px;white-space:pre-line;overflow-wrap:anywhere}
 .alert p+p{margin-top:12px}
 .row{display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 0;border-top:1px solid var(--line);width:100%;text-align:left}
@@ -288,7 +289,7 @@ async function getStation(url, lat, lon) {
   return null;
 }
 const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,wind_direction_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,is_day,pressure_msl&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=8&past_days=1`);
-const getAlerts = async (lat, lon) => (await get(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)).features.map(f => ({ event: f.properties.event, headline: f.properties.headline, details: f.properties.description, instruction: f.properties.instruction }));
+const getAlerts = async (lat, lon) => (await get(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)).features.map(f => ({ event: f.properties.event, severity: f.properties.severity, headline: f.properties.headline, details: f.properties.description, instruction: f.properties.instruction }));
 
 async function getReport(lat, lon) {
   lat = +lat.toFixed(4); lon = +lon.toFixed(4);
@@ -387,27 +388,78 @@ const dirIndex = d => Math.round(d / 45) % 8;
 function ago(t) { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
 const row = (icon, name, value, note) => el("div", { className: "row" }, icon, el("div", { className: "grow" }, el("small", {}, name), el("strong", {}, value), note && el("small", {}, note)));
 
-// A little attitude. It keeps quiet whenever there's a real warning, or the warning check failed.
+// ===== The attitude library. Add, change or delete any line between the quotes. =====
 const ROWDY = {
-  hot: ["Hotter than a tube amp.", "Sweating through the encore."],
-  cold: ["Cold enough to freeze a guitar solo.", "Long johns are the headliner."],
-  day: ["Clear skies. Crank it up.", "Not a cloud in the mosh pit."],
-  night: ["Clear night. Stars are the light show.", "Quiet sky. Loud stereo."],
-  partly: ["Sun and clouds, trading solos.", "Partly cloudy, mostly rowdy."],
-  cloudy: ["The clouds are just the opening act.", "Gray skies, loud guitars."],
-  fog: ["Somebody left the fog machine on.", "Fog's out. Slow it down."],
-  drizzle: ["Just a sound check.", "Barely rain. Still counts."],
-  rain: ["The sky's on drums today.", "Rain's playing the long version."],
-  thunder: ["The sky turned it up to 11. Head inside.", "Heavy metal overhead. Stay indoors."],
-  sleet: ["The sky can't pick a set list. Watch for ice.", "Rain, ice, repeat. Take it slow."],
-  snow: ["White stuff on the main stage. Drive easy.", "Snow's in town for a show."],
-  wind: ["Wind's got a front row ticket.", "Hang on to your hat."]
+  hot: ["Hotter than a tube amp.", "Sweating through the encore.", "Even the shade wants shade.", "The truck seat is now a griddle.", "Hot enough to melt vinyl.", "Ice water is the headliner."],
+  cold: ["Cold enough to freeze a guitar solo.", "Long johns are the headliner.", "Coffee first. Then more coffee.", "Your breath has its own fog machine.", "Cold as last night's pizza.", "Good day for a thermos and a grudge."],
+  day: ["Clear skies. Crank it up.", "Not a cloud in the mosh pit.", "Windows down, volume up.", "The sun showed up on time for once.", "Zero excuses to stay inside.", "Sky's clear. Go make some noise."],
+  night: ["Clear night. Stars are the light show.", "Quiet sky. Loud stereo.", "Good night to sit out and lie about fish.", "The moon's working the spotlight.", "Stars are out. No cover charge.", "Clear and dark. Owls have the mic."],
+  partly: ["Sun and clouds, trading solos.", "Partly cloudy, mostly rowdy.", "The sun's playing hard to get.", "Half sun, half clouds, all attitude.", "The sky can't make up its mind.", "Some clouds. No big deal."],
+  cloudy: ["The clouds are just the opening act.", "Gray skies, loud guitars.", "The sun called in sick.", "Looks like an album cover out there.", "Gloomy, but in a cool way.", "The sky's in a mood. Join it."],
+  fog: ["Somebody left the fog machine on.", "Fog's out. Slow it down.", "Can't see the stage from here.", "Low beams, slow hands.", "The deer can't see you either.", "It's a power ballad out there."],
+  drizzle: ["Just a sound check.", "Barely rain. Still counts.", "The sky's mumbling.", "Wet enough to complain about.", "Hat weather, not umbrella weather.", "Rain, but it's not trying very hard."],
+  rain: ["The sky's on drums today.", "Rain's playing the long version.", "Free truck wash.", "Good day to clean the gear.", "The ducks are thrilled.", "Tin roof concert, front row."],
+  thunder: ["The sky turned it up to 11. Head inside.", "Heavy metal overhead. Stay indoors.", "Drum solo upstairs. Watch it from inside.", "That's not the bass. Get indoors.", "The light show's real. Enjoy it from the couch.", "Thunder's on tour. Skip the tree stand."],
+  sleet: ["The sky can't pick a set list. Watch for ice.", "Rain, ice, repeat. Take it slow.", "Nature's slip and slide. Careful.", "Roads are slick. Drive like Grandma's watching.", "Ugly out there. Boots with grip.", "The sky's throwing gravel. Go easy."],
+  snow: ["White stuff on the main stage. Drive easy.", "Snow's in town for a show.", "Good tracking weather. Bundle up.", "The shovel's making a comeback tour.", "Fresh powder. Fresh excuses.", "Quiet out there. Snow does that."],
+  wind: ["Wind's got a front row ticket.", "Hang on to your hat.", "The trash cans are touring the street.", "Hair metal weather. Big hair, no spray.", "Every deer in the county smells you.", "The flag's getting a workout."]
 };
-function rowdyLine(r) {
-  if (r.alerts.length || !r.alertsChecked) return null;
+// Alerts: the first group whose words match the alert's name wins.
+const ALERT_LINES = [
+  [/severe thunderstorm warning/i, ["The sky's gone full metal. Get inside now.", "Loud, mean and headed your way. Get indoors.", "Show's moved indoors. So should you.", "Not a drill, not a drum solo. Get inside."]],
+  [/severe thunderstorm watch/i, ["Storms are doing a sound check. Stay close to home.", "The band's not on yet, but the amps are humming. Keep an eye out.", "Trouble's tuning up. Know where you'll go."]],
+  [/thunderstorm|lightning/i, ["Thunder's on the guest list. Stay near shelter.", "The sky wants a solo. Let it have one, from indoors."]],
+  [/tornado watch/i, ["The sky's thinking about it. Know your safe spot.", "Could get ugly. Keep the phone loud and shoes close.", "Not here yet. Plan like it might be."]],
+  [/flash flood|flood warning/i, ["Turn around, don't drown. Your truck is not a boat.", "That puddle has no bottom. Don't drive through it.", "If the road's a river, it's not your road. Turn around."]],
+  [/coastal flood/i, ["The ocean's coming to visit. Move the truck.", "The tide didn't read the property lines. Stay out of the water.", "Beachfront property for everybody. Watch the low roads."]],
+  [/flood|hydrologic/i, ["Low spots are filling up. Take the high road.", "The creek's feeling itself. Give it room.", "Good day to be a duck. Bad day for a shortcut."]],
+  [/rip current/i, ["The ocean's got a mean pull. Stay on the sand.", "Rip currents: the mosh pit you don't want. Skip the swim.", "The beach is fine. The water's got an attitude, so stay out of it.", "Caught in one? Don't fight it. Swim along the shore, then in."]],
+  [/surf|beach|swell/i, ["Waves are stage diving. Stand back.", "The surf's showing off. Watch it from dry sand.", "Big waves, bigger egos. Stay out."]],
+  [/hurricane|tropical|storm surge|typhoon/i, ["Uninvited guest on the way. Gas, water, batteries.", "This one brought a road crew. Get ready early.", "Tie down anything you'd like to keep."]],
+  [/red flag|fire/i, ["One spark and it's a show. No burning today.", "Dry and windy. Keep the campfire in your heart.", "Only rock should be on fire today. Skip the burn pile."]],
+  [/smoke|air quality|air stagnation|dust|\bash/i, ["The air's got chunks. Take it easy outside.", "Smoky as an old club, minus the band. Stay in if you can.", "Good day for shallow plans and closed windows."]],
+  [/heat/i, ["Hotter than stage lights. Water, shade, repeat.", "The sun's not kidding. Take breaks.", "Too hot to be tough. Drink some water.", "Never leave the dog in the truck. Or a buddy."]],
+  [/blizzard|ice storm|winter storm|snow squall/i, ["Tour's canceled. Stay home if you can.", "The roads are closed for attitude. Stay put.", "Chili weather. Not driving weather."]],
+  [/winter|snow|\bice\b|sleet|freezing (rain|drizzle|fog)/i, ["Slick out there. Drive like there's a pie on the seat.", "Slow down. The ditch is not a parking spot.", "Roads are doing the slide solo. Take it easy."]],
+  [/freeze|frost|cold|chill/i, ["Pets, pipes, plants. Then blankets.", "Bring in the dog, the plants and your pride.", "Cold enough to need two hats. Layer up.", "Drip the faucets. Trust us."]],
+  [/fog/i, ["Fog machine's stuck on high. Low beams, slow down.", "Can't see the band from here. Leave extra room.", "If you can't see it, don't pass it."]],
+  [/gale|small craft|marine|\bseas\b/i, ["The boat can wait. The fish aren't going anywhere.", "The water's rowdy. Fish from the couch.", "Good day to talk about boats instead."]],
+  [/wind/i, ["Tie down the grill. And the trampoline.", "The neighbor's trash can is about to be your trash can.", "Stay out from under sketchy limbs. Skip the tree stand.", "Both hands on the wheel. And the hat."]],
+  [/special weather/i, ["The weather folks have notes. Worth a read.", "Special announcement from the booth. Tap to read it.", "Heads up from the people who own radars."]]
+];
+const ANY_ALERT = ["The weather folks want a word. Tap to read it.", "Heads up. Details are in here.", "Something's going on. Give this a read."];
+// The most dangerous alerts: no jokes, just what to do.
+const STRAIGHT = [
+  [/tornado/i, "Take cover now. Lowest floor, inside room, away from windows."],
+  [/flash flood/i, "Get to higher ground now. Never walk or drive through floodwater."],
+  [/hurricane|tropical|storm surge|typhoon/i, "Follow evacuation orders and finish getting ready now."],
+  [/extreme wind/i, "Take cover now. Inside room, away from windows."],
+  [/tsunami/i, "Get to high ground or far inland now."],
+  [/./, "This one's serious. Tap to read it and follow the instructions now."]
+];
+// ===== End of the library =====
+const deadly = a => a.severity === "Extreme" || /tornado (warning|emergency)|flash flood emergency|(hurricane|storm surge|extreme wind|tsunami|typhoon) warning|evacuat|civil|shelter in place|abduction|amber|law enforcement|hazardous material|radiolog|nuclear|volcano|earthquake|avalanche|^fire warning|telephone outage/i.test(a.event);
+// Warnings, watches and anything rated severe. Lesser notices, like rip currents, don't stop the everyday lines.
+const serious = a => /warning|watch|emergency/i.test(a.event) || ["Severe", "Extreme"].includes(a.severity);
+// A new random line each time the weather refreshes, and never the same one twice in a row.
+const picks = {};
+function pick(key, stamp, list) {
+  const last = picks[key];
+  if (last && last.stamp === stamp && list.includes(last.line)) return last.line;
+  const fresh = list.filter(x => x !== last?.line), from = fresh.length ? fresh : list;
+  return (picks[key] = { stamp, line: from[Math.floor(Math.random() * from.length)] }).line;
+}
+function alertLine(a, id, stamp) {
+  if (deadly(a)) return STRAIGHT.find(([words]) => words.test(a.event))[1];
+  const group = ALERT_LINES.find(([words]) => words.test(a.event));
+  if (!group && serious(a)) return STRAIGHT[STRAIGHT.length - 1][1]; // something we don't know, but it's serious
+  return pick(id + a.event, stamp, group ? group[1] : ANY_ALERT);
+}
+function rowdyLine(r, id = "here") {
+  if (!r.alertsChecked || r.alerts.some(serious)) return null;
   const rough = ["thunder", "sleet", "snow", "rain", "fog"].includes(r.sky);
   const mood = rough ? r.sky : r.temp >= 95 ? "hot" : r.temp <= 32 ? "cold" : (r.wind ?? 0) >= 20 || (r.gust ?? 0) >= 30 ? "wind" : r.sky === "clear" ? (r.isDay ? "day" : "night") : r.sky;
-  return ROWDY[mood][+localParts(r.fetched, r.zone).day.slice(-2) % 2]; // same line all day
+  return pick(id, r.fetched, ROWDY[mood]);
 }
 function nowPart(r, id) {
   const d = r.days[0], busy = Object.keys(state.busy).some(k => k.startsWith(id + "@"));
@@ -417,10 +469,10 @@ function nowPart(r, id) {
         r.feels !== null && el("div", { className: "sub" }, "Feels like ", el("b", {}, deg(r.feels))),
         d && el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high)), "  Low ", el("b", {}, deg(d.low)))),
       skyIcon(r.sky, r.isDay)),
-    rowdyLine(r) && el("p", { className: "rowdy" }, rowdyLine(r)),
+    rowdyLine(r, id) && el("p", { className: "rowdy" }, rowdyLine(r, id)),
     el("div", { className: "refresh" }, el("span", {}, `${state.failed[id] ? "Couldn't refresh. " : ""}Updated ${ago(r.fetched)}`),
       el("button", { className: "link", disabled: busy, onclick: () => refresh(true) }, busy ? "Refreshing…" : "Refresh")),
-    ...r.alerts.map(a => el("details", { className: "alert" }, el("summary", {}, a.event), el("div", {}, ...[a.headline, a.instruction, a.details].filter(Boolean).map(t => el("p", {}, t))))),
+    ...r.alerts.map(a => el("details", { className: "alert" }, el("summary", {}, a.event, el("span", { className: "quip" }, alertLine(a, id, r.fetched))), el("div", {}, ...[a.headline, a.instruction, a.details].filter(Boolean).map(t => el("p", {}, t))))),
     !r.alertsChecked && el("p", { className: "note" }, "Couldn't check for weather alerts. Tap Refresh to try again.")];
 }
 function fieldPart(r) {
