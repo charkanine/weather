@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Weather</title>
+<title>Rowdy Skies</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://basemap.nationalmap.gov https://mesonet.agron.iastate.edu; connect-src 'self' https://mesonet.agron.iastate.edu https://api.weather.gov https://api.open-meteo.com https://api.zippopotam.us">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Weather">
+<meta name="apple-mobile-web-app-title" content="Rowdy Skies">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -17,6 +17,7 @@
 <style>
 :root{--accent:#5cdb5c;--card:#1b1b1b;--line:#333;--dim:#b8b8b8;--blaze:#ff8c1a;color-scheme:dark}
 [data-look=red]{--accent:#ff5147}
+[data-look=blue]{--accent:#4da6ff}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:#000}
@@ -27,6 +28,8 @@ button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 header{display:flex;align-items:center;min-height:48px;gap:12px}
 h1{font-size:26px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+.brand{font:900 17px/1.2 "AvenirNextCondensed-Heavy","Arial Narrow",Impact,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+.rowdy{font-size:20px;font-weight:700;padding:6px 0 2px}
 h2{font-size:19px;font-weight:700;margin:28px 0 8px;color:var(--accent)}
 .link{background:none;border:0;color:var(--accent);font-weight:700;min-height:48px;padding:0 4px}
 .card{background:var(--card);border-radius:16px;padding:4px 16px}
@@ -97,12 +100,15 @@ a{color:var(--accent)}
 #rbar{padding:10px 16px 12px;background:#111}
 #rbar .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px;color:var(--dim)}
 #rtime{font-size:22px;font-weight:800;color:#fff}
-#rbar .ctl{display:flex;gap:12px;align-items:center;margin-top:6px}
-#rbar .ctl button{min-height:50px;border-radius:12px;font-weight:800;border:0;padding:0 18px;flex:none}
-#rplay{background:var(--accent);color:#000;min-width:92px}
-#rhome{background:#333}
-#rslide{flex:1;min-width:0;height:44px;padding:0;border:0;min-height:0;background:none;accent-color:var(--accent)}
-.scale{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim);margin-top:4px}
+#rbar .ctl{display:flex;gap:10px;align-items:center;margin-top:8px}
+.ends{position:relative;display:flex;justify-content:space-between;font-size:15px;color:var(--dim);margin-top:-6px}
+#rnow{position:absolute;left:45.5%;transform:translateX(-50%);color:#fff;font-weight:700}
+#rnote.fc{background:var(--accent);color:#000;font-weight:800;border-radius:8px;padding:2px 10px}
+#rbar .ctl button{min-height:50px;border-radius:12px;font-weight:800;border:0;padding:0 10px;flex:1}
+#rplay{background:var(--accent);color:#000}
+#rhome,#rlive{background:#333}
+#rslide{display:block;width:100%;height:44px;padding:0;border:0;min-height:0;background:none;accent-color:var(--accent)}
+.scale{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim);margin-top:8px}
 .scale i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#5b8fc0,#2f9e2f,#1d6b1d,#f0c419,#ef7d1a,#d92323,#c026d3)}
 </style>
 </head>
@@ -113,7 +119,9 @@ a{color:var(--accent)}
   <div id="map"></div>
   <div id="rbar">
     <div class="top"><span id="rtime">Loading radar…</span><span id="rnote" role="status"></span></div>
-    <div class="ctl"><button id="rplay">Play</button><input id="rslide" type="range" min="0" max="10" value="10" aria-label="Radar time, last 50 minutes"><button id="rhome">Center</button></div>
+    <input id="rslide" type="range" min="0" max="10" value="10" aria-label="Radar time, past to forecast">
+    <div class="ends" aria-hidden="true"><span>50 min ago</span><span id="rnow" hidden>Now</span><span id="rend">Now</span></div>
+    <div class="ctl"><button id="rplay">Play</button><button id="rlive">Now</button><button id="rhome">Center</button></div>
     <div class="scale" aria-hidden="true">Light <i></i> Heavy</div>
   </div>
 </section>
@@ -379,6 +387,28 @@ const dirIndex = d => Math.round(d / 45) % 8;
 function ago(t) { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
 const row = (icon, name, value, note) => el("div", { className: "row" }, icon, el("div", { className: "grow" }, el("small", {}, name), el("strong", {}, value), note && el("small", {}, note)));
 
+// A little attitude. It keeps quiet whenever there's a real warning, or the warning check failed.
+const ROWDY = {
+  hot: ["Hotter than a tube amp.", "Sweating through the encore."],
+  cold: ["Cold enough to freeze a guitar solo.", "Long johns are the headliner."],
+  day: ["Clear skies. Crank it up.", "Not a cloud in the mosh pit."],
+  night: ["Clear night. Stars are the light show.", "Quiet sky. Loud stereo."],
+  partly: ["Sun and clouds, trading solos.", "Partly cloudy, mostly rowdy."],
+  cloudy: ["The clouds are just the opening act.", "Gray skies, loud guitars."],
+  fog: ["Somebody left the fog machine on.", "Fog's out. Slow it down."],
+  drizzle: ["Just a sound check.", "Barely rain. Still counts."],
+  rain: ["The sky's on drums today.", "Rain's playing the long version."],
+  thunder: ["The sky turned it up to 11. Head inside.", "Heavy metal overhead. Stay indoors."],
+  sleet: ["The sky can't pick a set list. Watch for ice.", "Rain, ice, repeat. Take it slow."],
+  snow: ["White stuff on the main stage. Drive easy.", "Snow's in town for a show."],
+  wind: ["Wind's got a front row ticket.", "Hang on to your hat."]
+};
+function rowdyLine(r) {
+  if (r.alerts.length || !r.alertsChecked) return null;
+  const rough = ["thunder", "sleet", "snow", "rain", "fog"].includes(r.sky);
+  const mood = rough ? r.sky : r.temp >= 95 ? "hot" : r.temp <= 32 ? "cold" : (r.wind ?? 0) >= 20 || (r.gust ?? 0) >= 30 ? "wind" : r.sky === "clear" ? (r.isDay ? "day" : "night") : r.sky;
+  return ROWDY[mood][+localParts(r.fetched, r.zone).day.slice(-2) % 2]; // same line all day
+}
 function nowPart(r, id) {
   const d = r.days[0], busy = Object.keys(state.busy).some(k => k.startsWith(id + "@"));
   return [
@@ -387,6 +417,7 @@ function nowPart(r, id) {
         r.feels !== null && el("div", { className: "sub" }, "Feels like ", el("b", {}, deg(r.feels))),
         d && el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high)), "  Low ", el("b", {}, deg(d.low)))),
       skyIcon(r.sky, r.isDay)),
+    rowdyLine(r) && el("p", { className: "rowdy" }, rowdyLine(r)),
     el("div", { className: "refresh" }, el("span", {}, `${state.failed[id] ? "Couldn't refresh. " : ""}Updated ${ago(r.fetched)}`),
       el("button", { className: "link", disabled: busy, onclick: () => refresh(true) }, busy ? "Refreshing…" : "Refresh")),
     ...r.alerts.map(a => el("details", { className: "alert" }, el("summary", {}, a.event), el("div", {}, ...[a.headline, a.instruction, a.details].filter(Boolean).map(t => el("p", {}, t))))),
@@ -421,7 +452,7 @@ function daysPart(r) {
 const sourcesPart = r => el("details", { className: "card sources", style: "margin-top:28px" }, el("summary", {}, "What each source says now"),
   r.readings.map(x => el("div", { className: "row" }, el("div", { className: "grow" }, x.source, el("small", {}, x.note)), el("strong", { className: "big" }, deg(x.temp)))));
 const credit = () => { const a = (t, h) => el("a", { href: h, target: "_blank", rel: "noopener" }, t);
-  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Radar from the National Weather Service by way of Iowa State University. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
+  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Radar and radar forecast from the National Weather Service and NOAA by way of Iowa State University. Forecast radar is a computer's best guess. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
 
 function pinRow(p) {
   const r = state.reports[p.id];
@@ -457,7 +488,7 @@ function home() {
   } else out.push(...locationHelp());
   out.push(el("h2", {}, "Family & friends"), el("div", { className: "card" }, state.pins.map(pinRow), el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code")));
   if (r) out.push(...daysPart(r), sourcesPart(r));
-  out.push(el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c === "green" ? "Green" : "Red"))), credit());
+  out.push(el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red", "blue"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c[0].toUpperCase() + c.slice(1)))), credit());
   return out;
 }
 // The main screen can be your location or one pinned ZIP code.
@@ -483,7 +514,7 @@ function draw() {
   const p = state.pins.find(x => x.id === state.open), main = $("main");
   // Keep what's opened and where the hourly strip is while numbers refresh underneath.
   const opened = [...main.querySelectorAll("details")].map(d => d.open), side = main.querySelector(".hours")?.scrollLeft || 0, same = main.dataset.view === (p?.id || "home");
-  $("top").replaceChildren(p ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", el("h1", {}, p ? p.name || p.city : (state.here && state.reports.here?.place) || "Weather"));
+  $("top").replaceChildren(p ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", p ? el("h1", {}, p.name || p.city) : el("div", {}, state.here && state.reports.here?.place ? [el("div", { className: "brand" }, "Rowdy Skies"), el("h1", {}, state.reports.here.place)] : el("h1", {}, "Rowdy Skies")));
   main.replaceChildren(...(p ? detail(p) : home()).filter(Boolean));
   main.dataset.view = p?.id || "home";
   if (same) { const now = [...main.querySelectorAll("details")]; if (now.length === opened.length) now.forEach((d, i) => d.open = opened[i]); const h = main.querySelector(".hours"); if (h) h.scrollLeft = side; }
@@ -491,8 +522,9 @@ function draw() {
 addEventListener("popstate", e => { state.open = e.state?.pin || null; draw(); scrollTo(0, 0); });
 
 /* ---------- Radar ---------- */
-const RAD = "https://mesonet.agron.iastate.edu", LAST = 10; // eleven pictures, five minutes apart; the last one is newest
-const radar = { map: null, layers: [], at: LAST, playing: false, valid: null, made: 0, timer: 0 };
+const RAD = "https://mesonet.agron.iastate.edu", LAST = 10; // eleven real pictures, five minutes apart; number 10 is the newest. Forecast pictures follow it.
+const radar = { map: null, layers: [], at: LAST, playing: false, valid: null, made: 0, timer: 0, future: [], run: "" };
+const lastFrame = () => LAST + radar.future.length;
 const spot = () => state.pins.find(p => p.id === state.open) || state.here || state.pins[0] || null;
 const inRange = p => p.lat > 23 && p.lat < 50.5 && p.lon > -127 && p.lon < -65;
 function addScript() {
@@ -538,40 +570,56 @@ function center(slide) { const p = spot(); if (p) radar.map.setView([p.lat, p.lo
 async function freshRadar() {
   if (Date.now() - radar.made > 4.5 * 60e3) {
     radar.made = Date.now(); pause();
-    radar.layers.forEach(l => l && l.remove()); radar.layers = []; radar.valid = null; radar.broken = false;
-    show(LAST);
+    radar.layers.forEach(l => l && l.remove()); radar.layers = []; radar.valid = null;
+    radar.future = []; frames(); show(LAST);
+    const batch = radar.made;
+    getForecast().catch(() => null).then(f => { if (f && batch === radar.made) { Object.assign(radar, f); frames(); label(); } });
     try { radar.valid = Date.parse((await get(RAD + "/data/gis/images/4326/USCOMP/n0q_0.json")).meta.valid) || null; } catch {}
   }
   label();
 }
+// Predicted radar from NOAA's HRRR model, every half hour for six hours. A run is already an
+// hour or two old when it's posted, so count each picture's minutes from when the run began.
+async function getForecast() {
+  const began = Date.parse((await get(RAD + "/data/gis/images/4326/hrrr/refd_1080.json")).model_init_utc), half = 30 * 60e3;
+  const run = new Date(began).toISOString().replace(/\D/g, "").slice(0, 12), first = Math.ceil((Date.now() + 5 * 60e3) / half) * half, future = [];
+  for (let n = 0; n < 12; n++) { const t = first + n * half, min = (t - began) / 60e3; if (min > 0 && min <= 1080) future.push({ t, min }); }
+  if (Date.now() - began > 7 * 36e5) return null; // too old to trust
+  return { run, future };
+}
+function frames() { const n = radar.future.length; $("rslide").max = LAST + n; $("rnow").hidden = !n; $("rnow").style.left = LAST / (LAST + n || 1) * 100 + "%"; $("rend").textContent = n ? "6 hours ahead" : "Now"; }
 function layer(i) {
   if (radar.layers[i]) return radar.layers[i];
-  const back = (LAST - i) * 5, name = "nexrad-n0q-900913" + (back ? `-m${String(back).padStart(2, "0")}m` : "");
+  const ahead = radar.future[i - LAST - 1], back = (LAST - i) * 5;
+  const name = ahead ? `hrrr::REFD-F${String(ahead.min).padStart(4, "0")}-${radar.run}` : "nexrad-n0q-900913" + (back ? `-m${String(back).padStart(2, "0")}m` : "");
   // The number on the end changes every five minutes, so an old picture is never reused.
-  const l = L.tileLayer(`${RAD}/cache/tile.py/1.0.0/${name}/{z}/{x}/{y}.png?${Math.floor(radar.made / 3e5)}`, { opacity: 0, maxNativeZoom: 8, maxZoom: 12, attribution: "Radar: NWS NEXRAD via Iowa State University" });
+  const l = L.tileLayer(`${RAD}/cache/tile.py/1.0.0/${name}/{z}/{x}/{y}.png?${Math.floor(radar.made / 3e5)}`, { opacity: 0, maxNativeZoom: 8, maxZoom: 12, attribution: "Radar: NWS, NOAA via Iowa State University" });
   l.ready = new Promise(ok => { l.once("load", ok); setTimeout(ok, 9000); });
-  l.on("tileerror", () => { if (i === LAST) { radar.broken = true; label(); } });
+  l.on("tileerror", () => { l.broken = true; if (i === radar.at) label(); });
   return radar.layers[i] = l.addTo(radar.map);
 }
 function show(i) { layer(i); radar.at = i; radar.layers.forEach((l, n) => l && l.setOpacity(n === i ? .75 : 0)); $("rslide").value = i; label(); }
 function label() {
   const zone = state.reports[spot()?.id]?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone, back = (LAST - radar.at) * 5;
-  const t = radar.valid && radar.valid - back * 60e3, p = spot(), old = radar.valid ? Math.round((Date.now() - radar.valid) / 60e3) : 0;
+  const ahead = radar.future[radar.at - LAST - 1], t = ahead ? ahead.t : radar.valid && radar.valid - back * 60e3, p = spot(), old = radar.valid ? Math.round((Date.now() - radar.valid) / 60e3) : 0;
   $("rtime").textContent = t ? clock(t, zone) : back ? `${back} min earlier` : "Latest radar";
   $("rslide").setAttribute("aria-valuetext", $("rtime").textContent);
-  $("rnote").textContent = radar.broken ? "Some radar didn't load" : p && !inRange(p) ? "No radar for this area" : old > 20 ? `Radar is ${old} min old` : !radar.valid && !back ? "" : back ? `${back} min earlier` : "Latest";
+  const wait = ahead && Math.max(0, Math.round((ahead.t - Date.now()) / 60e3 / 5) * 5);
+  $("rnote").className = ahead ? "fc" : "";
+  $("rnote").textContent = radar.layers[radar.at]?.broken ? "Some radar didn't load" : p && !inRange(p) ? "No radar for this area" : ahead ? `Forecast, in ${wait < 60 ? wait + " min" : Math.floor(wait / 60) + " hr" + (wait % 60 ? " " + wait % 60 + " min" : "")}` : old > 20 ? `Radar is ${old} min old` : !radar.valid && !back ? "" : back ? `${back} min earlier` : "Latest";
 }
 function pause() { radar.playing = false; clearTimeout(radar.timer); $("rplay").textContent = "Play"; }
 async function play() {
   radar.playing = true; $("rplay").textContent = "Loading…";
-  await Promise.all(Array.from({ length: LAST + 1 }, (_, i) => layer(i).ready));
+  await Promise.all(Array.from({ length: lastFrame() + 1 }, (_, i) => layer(i).ready));
   if (!radar.playing) return;
   $("rplay").textContent = "Pause";
-  let i = radar.at >= LAST ? 0 : radar.at;
-  (function step() { if (!radar.playing) return; show(i); radar.timer = setTimeout(step, i === LAST ? 1600 : 450); i = i === LAST ? 0 : i + 1; })();
+  let i = radar.at === LAST || radar.at >= lastFrame() ? 0 : radar.at;
+  (function step() { if (!radar.playing) return; show(i); const end = i >= lastFrame(); radar.timer = setTimeout(step, end ? 1800 : i === LAST ? 1200 : i > LAST ? 700 : 400); i = end ? 0 : i + 1; })();
 }
 $("rplay").onclick = () => radar.playing ? pause() : radar.map && play();
 $("rslide").oninput = e => { if (radar.map) { pause(); show(+e.target.value); } };
+$("rlive").onclick = () => { if (radar.map) { pause(); show(LAST); freshRadar(); } };
 $("rhome").onclick = () => radar.map && (spot() ? center(true) : radar.map.setView([39, -96], 4));
 
 /* ---------- Adding a ZIP code ---------- */
@@ -601,7 +649,7 @@ history.scrollRestoration = "manual";
 history.replaceState(null, "");
 draw(); tabsBar(); refresh();
 document.addEventListener("visibilitychange", () => { if (document.hidden) return pause(); draw(); refresh(); if (state.tab === "radar" && radar.map) freshRadar(); });
-setInterval(() => { if (!document.hidden && state.tab === "radar" && radar.map && !radar.playing) freshRadar(); }, 60e3);
+setInterval(() => { if (!document.hidden && state.tab === "radar" && radar.map && !radar.playing && radar.at === LAST) freshRadar(); }, 60e3);
 setInterval(() => { if (!document.hidden && !$("add").open) refresh(); }, FRESH);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
