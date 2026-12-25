@@ -76,6 +76,8 @@ dialog h2{margin:0;font-size:24px}
 label{display:grid;gap:6px;font-weight:700}
 input{background:#000;border:2px solid #666;border-radius:12px;min-height:54px;padding:0 14px;width:100%;font-size:22px}
 .err{color:var(--blaze);font-weight:700}
+.help{display:grid;gap:12px;padding:8px 16px 16px}
+.steps{padding-left:28px;display:grid;gap:10px;margin-bottom:12px}
 footer{color:var(--dim);font-size:16px;margin-top:24px}
 a{color:var(--accent)}
 .sources summary{min-height:56px;display:flex;align-items:center;font-weight:700;cursor:pointer}
@@ -272,20 +274,24 @@ async function load(place, force) {
   } catch { if (current(place)) state.failed[place.id] = true; }
   finally { delete state.busy[ticket]; draw(); }
 }
-function locate() {
+function locate(tapped, coarse) {
   if (!navigator.geolocation) { state.loc = "failed"; return draw(); }
+  // First time: wait for a tap, so the phone's question makes sense. With a ZIP set, only ask when told to.
+  if (!tapped && (!state.here || state.here.zip)) { if (state.loc === "finding") state.loc = "ask"; return draw(); }
+  if (tapped) { state.loc = "finding"; draw(); }
   navigator.geolocation.getCurrentPosition(({ coords: c }) => {
     state.loc = "ready"; state.rough = c.accuracy > 3000;
     const old = state.here;
-    if (old && state.reports.here && milesBetween(old.lat, old.lon, c.latitude, c.longitude) < .5) return load(old);
+    if (old && !old.zip && state.reports.here && milesBetween(old.lat, old.lon, c.latitude, c.longitude) < .5) return load(old);
     if (old) delete state.reports.here; // moved: never show the old spot's weather as here
     state.here = { id: "here", lat: c.latitude, lon: c.longitude }; save("here", state.here);
     load(state.here, true);
   }, e => {
+    if (e.code !== 1 && !coarse) return locate(tapped, true); // no precise fix: settle for a rougher one
     state.loc = e.code === 1 ? "denied" : "failed";
-    if (e.code === 1) { state.here = null; delete state.reports.here; save("here", null); save("reports2", state.reports); }
+    if (e.code === 1 && !state.here?.zip) { state.here = null; delete state.reports.here; save("here", null); save("reports2", state.reports); }
     draw();
-  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 120000 });
+  }, { enableHighAccuracy: !coarse, timeout: 15000, maximumAge: coarse ? 1800000 : 120000 });
 }
 function refresh(force) { if (state.here) load(state.here, force); state.pins.forEach(p => load(p, force)); locate(); }
 
@@ -388,32 +394,54 @@ const credit = () => { const a = (t, h) => el("a", { href: h, target: "_blank", 
 function pinRow(p) {
   const r = state.reports[p.id];
   return el("button", { className: "row", onclick: () => { state.open = p.id; history.pushState({ pin: p.id }, ""); draw(); scrollTo(0, 0); load(p); } },
-    el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip), r?.alerts.length ? el("span", { className: "warn" }, "Weather alert") : null),
+    el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip), isMain(p) ? el("small", { style: "color:var(--accent)" }, "Main screen") : null, r?.alerts.length ? el("span", { className: "warn" }, "Weather alert") : null),
     r ? skyIcon(r.sky, r.isDay) : null, el("span", { className: r ? "big" : "sub" }, r ? deg(r.temp) : state.failed[p.id] ? "Unavailable" : "Loading…"));
+}
+const steps = () => [
+  el("p", { className: "note" }, el("strong", { style: "color:#fff" }, "Location is blocked. To turn it on:")),
+  el("ol", { className: "steps" }, ["Open the iPhone's Settings app.", "Tap Privacy & Security, then Location Services. Make sure it's on.", "Tap Safari Websites (or the browser you're using). Choose While Using the App and turn on Precise Location.", "Come back here and tap the button below."].map(t => el("li", {}, t))),
+  el("button", { className: "solid", onclick: () => location.reload() }, "I turned it on"),
+  el("p", { className: "note" }, "Still blocked? If this link opened inside another app, open it in Safari instead. In Safari, tap the page menu in the address bar, find the website settings, and set Location to Allow.")];
+function locationHelp() {
+  const zipButton = el("button", { className: "plain", onclick: () => openAdd(true) }, "Use a ZIP code instead");
+  const again = t => el("button", { className: "solid", onclick: () => { delete state.failed.here; state.here && !state.here.zip ? refresh(true) : state.here ? load(state.here, true) : locate(true); } }, t);
+  let kids;
+  if (state.loc === "denied") kids = [...steps(), zipButton];
+  else if (state.failed.here) kids = [el("p", { className: "note" }, "Couldn't reach the weather services."), again("Try again")];
+  else if (state.loc === "ask") kids = [el("p", { className: "note" }, "See the weather right where you are. When your phone asks, tap Allow."), again("Use my location"), zipButton];
+  else if (state.loc === "failed") kids = [el("p", { className: "note" }, "Couldn't find your location. Turn on Wi-Fi or move near a window, then try again."), again("Try again"), zipButton];
+  else kids = [el("p", { className: "note" }, "Finding your weather…")];
+  return [el("div", { className: "card help" }, kids)];
 }
 function home() {
   const r = state.here && state.reports.here, out = [];
   if (r) {
     out.push(...nowPart(r, "here"));
-    if (state.loc === "failed") out.push(el("p", { className: "note" }, "Couldn't update your location, so this is the last place you were."));
+    if (state.here.zip) out.push(el("p", { className: "note" }, state.here.name ? `Showing ${state.here.name}, ZIP code ${state.here.zip}.` : `Showing ZIP code ${state.here.zip}.`), el("button", { className: "plain", onclick: () => locate(true) }, state.loc === "finding" ? "Finding you…" : "Use my location instead"),
+      ...(state.loc === "denied" ? [el("div", { className: "card", style: "margin-top:12px" }, steps())] : state.loc === "failed" ? [el("p", { className: "note" }, "Couldn't find your location. Try near a window.")] : []));
+    else if (state.loc === "failed") out.push(el("p", { className: "note" }, "Couldn't update your location, so this is the last place you were."));
     if (state.rough) out.push(el("p", { className: "note" }, "Precise Location is off, so this may be a few miles away."));
     out.push(...fieldPart(r), ...hoursPart(r));
-  } else {
-    const msg = state.loc === "denied" ? "Location is off. To see the weather where you are, allow location for this app in your iPhone's Settings. Pinned ZIP codes work either way."
-      : state.loc === "failed" ? "Couldn't find your location." : state.failed.here ? "Couldn't reach the weather services." : null;
-    out.push(el("div", { className: "card" }, el("p", { className: "note" }, msg || "Finding your weather…"), msg && el("button", { className: "link", onclick: () => { state.loc = "finding"; delete state.failed.here; draw(); refresh(true); } }, "Try again")));
-  }
-  out.push(el("h2", {}, "Family & friends"), el("div", { className: "card" }, state.pins.map(pinRow), el("button", { className: "row link", style: "color:var(--accent)", onclick: openAdd }, "+ Add a ZIP code")));
+  } else out.push(...locationHelp());
+  out.push(el("h2", {}, "Family & friends"), el("div", { className: "card" }, state.pins.map(pinRow), el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code")));
   if (r) out.push(...daysPart(r), sourcesPart(r));
   out.push(el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c === "green" ? "Green" : "Red"))), credit());
   return out;
+}
+// The main screen can be your location or one pinned ZIP code.
+const isMain = p => state.here?.pin === p.id;
+function makeMain(p) {
+  state.here = { id: "here", lat: p.lat, lon: p.lon, zip: p.zip, name: p.name, pin: p.id }; delete state.failed.here; state.rough = false;
+  if (state.reports[p.id]) state.reports.here = state.reports[p.id]; else delete state.reports.here;
+  save("here", state.here); save("reports2", state.reports); load(state.here); history.back();
 }
 function detail(p) {
   const r = state.reports[p.id];
   return [...(r ? [...nowPart(r, p.id), ...fieldPart(r), ...hoursPart(r), ...daysPart(r), sourcesPart(r)]
       : [el("div", { className: "card" }, el("p", { className: "note" }, state.failed[p.id] ? "Couldn't reach the weather services." : "Loading…"), state.failed[p.id] && el("button", { className: "link", onclick: () => { delete state.failed[p.id]; load(p, true); } }, "Try again"))]),
-    el("div", { className: "stack" }, el("button", { className: "plain", onclick: () => {
+    el("div", { className: "stack" }, isMain(p) ? el("p", { className: "sub" }, "This is your main screen.") : el("button", { className: "solid", onclick: () => makeMain(p) }, "Make this my main screen"), el("button", { className: "plain", onclick: () => {
       if (!confirm(`Remove ${p.name || p.city}?`)) return;
+      if (isMain(p)) { state.here = null; delete state.reports.here; state.loc = "ask"; save("here", null); }
       state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); history.back();
     } }, `Remove ${p.name || p.city}`)), credit()];
 }
@@ -430,7 +458,8 @@ function draw() {
 addEventListener("popstate", e => { state.open = e.state?.pin || null; draw(); scrollTo(0, 0); });
 
 /* ---------- Adding a ZIP code ---------- */
-function openAdd() { $("addForm").reset(); $("addErr").hidden = true; $("add").showModal(); $("zip").focus(); }
+let forHome = false;
+function openAdd(home) { forHome = !!home; $("addTitle").textContent = home ? "Your ZIP code" : "Add a ZIP code"; $("nick").parentElement.hidden = forHome; $("addGo").textContent = home ? "Show my weather" : "Add"; $("addForm").reset(); $("addErr").hidden = true; $("add").showModal(); $("zip").focus(); }
 $("addNo").onclick = () => $("add").close();
 $("zip").oninput = e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 5); $("addErr").hidden = true; };
 $("addForm").onsubmit = async e => {
@@ -440,6 +469,10 @@ $("addForm").onsubmit = async e => {
   $("addGo").disabled = true;
   try {
     const spot = (await get(`https://api.zippopotam.us/us/${zip}`)).places[0];
+    if (forHome) {
+      state.here = { id: "here", lat: +spot.latitude, lon: +spot.longitude, zip }; delete state.reports.here; delete state.failed.here;
+      save("here", state.here); $("add").close(); return load(state.here, true);
+    }
     const pin = { id: "p" + Date.now(), zip, name: $("nick").value.trim(), city: `${spot["place name"]}, ${spot["state abbreviation"]}`, lat: +spot.latitude, lon: +spot.longitude };
     state.pins.push(pin); save("pins", state.pins); $("add").close(); load(pin); draw();
   } catch (err) { fail(err.status === 404 ? `Couldn't find ${zip}. Check the number.` : "Couldn't look that up. Check your connection and try again."); }
@@ -447,6 +480,7 @@ $("addForm").onsubmit = async e => {
 };
 
 /* ---------- Start ---------- */
+history.scrollRestoration = "manual";
 history.replaceState(null, "");
 draw(); refresh();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { draw(); refresh(); } });
