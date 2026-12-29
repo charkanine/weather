@@ -22,13 +22,15 @@
 [data-look=red]{--accent:#ffb0a9;--h:2;--s:1.2;--l:28%}
 [data-look=blue]{--accent:#cfeaff;--h:207;--s:1;--l:32%}
 [data-look=gold]{--accent:#ffe28a;--h:44;--s:1.2;--l:25%}
-[data-look=purple]{--accent:#e4d9ff;--h:260;--s:.8;--l:42%}
 [data-look=camo]{--accent:#e6e4b4;--h:78;--s:.65;--l:25%}
 [data-look=teal]{--accent:#a8f5ec;--h:176;--s:1;--l:25%}
 [data-look=frosty]{--accent:#f2f2f2;--h:0;--s:0;--l:31%}
-/* Daylight is Frosty flipped: light gray glass, dark text, no tint. */
-[data-look=daylight]{--accent:#262626;--h:0;--s:0;--l:81%;--glow2:#d0d0d0;--warn:#8f3200;--fg:#0d0d0d;--on:#fff;--base:#f7f7f7;--dim:#3d3d3d;--cut:#f5f5f5;--line:rgba(0,0,0,.18);
- --card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));--edge:rgba(255,255,255,.95);--shine:#fff;--shade:rgba(0,0,0,.16);--btn:rgba(255,255,255,.6);color-scheme:light}
+/* The light looks: pale glass, dark text. Daylight is Frosty flipped, with no tint. */
+:is([data-look=daylight],[data-look=lavender]){--warn:#8f3200;--on:#fff;--field:#fff;--line:rgba(0,0,0,.18);--card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));
+ --edge:rgba(255,255,255,.95);--shine:#fff;--shade:rgba(0,0,0,.16);--btn:rgba(255,255,255,.6);--bar:rgba(240,240,240,.92);--tab:#565656;--panel:rgba(245,245,245,.95);--rbar:linear-gradient(#f7f7f7,#e2e2e2);--rbtn:#cfcfcf;color-scheme:light}
+[data-look=daylight]{--accent:#262626;--h:0;--s:0;--l:81%;--glow2:#d0d0d0;--fg:#0d0d0d;--base:#f7f7f7;--dim:#3d3d3d;--cut:#f5f5f5}
+[data-look=lavender]{--accent:#4a2a8a;--h:262;--s:1.3;--l:84%;--glow2:hsl(262 62% 86%);--fg:#160e26;--base:#f3eefc;--dim:#443a58;--cut:#f6f2fd;
+ --shade:rgba(60,30,120,.16);--line:rgba(60,30,120,.2);--bar:rgba(240,234,251,.92);--tab:#5b4f74;--panel:rgba(247,243,254,.95);--rbar:linear-gradient(#f8f5fe,#e4daf7);--rbtn:#d0c1ee}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--base)}
@@ -135,15 +137,14 @@ body::after{content:"";position:fixed;inset:17vh 0 0;z-index:-1;pointer-events:n
 #tabs [aria-current=page]{color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 dialog{background:hsl(var(--h) calc(33%*var(--s)) 14%/.88)}
 #rbar{background:linear-gradient(hsl(var(--h) calc(28%*var(--s)) 19%),hsl(var(--h) calc(32%*var(--s)) 7%))}
-[data-look=daylight]{--field:#fff}
-[data-look=daylight] body::after{filter:brightness(0) opacity(.8)}
-[data-look=daylight] #tabs{background:rgba(240,240,240,.92);border-top-color:#fff}
-[data-look=daylight] #tabs button{color:#565656}
-[data-look=daylight] #tabs [aria-current=page]{color:#0d0d0d;background:#fff}
-[data-look=daylight] dialog{background:rgba(245,245,245,.95)}
-[data-look=daylight] :is(.plain,.remove,.look select){border-color:rgba(0,0,0,.4)}
-[data-look=daylight] #rbar{background:linear-gradient(#f7f7f7,#e2e2e2)}
-[data-look=daylight] :is(#rhome,#rlive){background:#cfcfcf}
+:is([data-look=daylight],[data-look=lavender]) body::after{filter:brightness(0) opacity(.8)}
+:is([data-look=daylight],[data-look=lavender]) #tabs{background:var(--bar);border-top-color:#fff}
+:is([data-look=daylight],[data-look=lavender]) #tabs button{color:var(--tab)}
+:is([data-look=daylight],[data-look=lavender]) #tabs [aria-current=page]{color:var(--fg);background:#fff}
+:is([data-look=daylight],[data-look=lavender]) dialog{background:var(--panel)}
+:is([data-look=daylight],[data-look=lavender]) :is(.plain,.remove,.look select){border-color:rgba(0,0,0,.4)}
+:is([data-look=daylight],[data-look=lavender]) #rbar{background:var(--rbar)}
+:is([data-look=daylight],[data-look=lavender]) :is(#rhome,#rlive){background:var(--rbtn)}
 </style>
 </head>
 <body>
@@ -333,7 +334,7 @@ async function getReport(lat, lon) {
 /* ---------- What's saved on this phone ---------- */
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const OLD_LOOKS = { glass: "frosty", pink: "camo", green: "camo" }; // colors that were replaced
+const OLD_LOOKS = { glass: "frosty", pink: "camo", green: "camo", purple: "lavender" }; // colors that were replaced
 const state = { here: read("here", null), pins: read("pins", []), reports: read("reports2", {}), look: OLD_LOOKS[read("look", "camo")] || read("look", "camo"), failed: {}, busy: {}, loc: "finding", tab: "weather", rough: false, open: null };
 
 /* ---------- Loading ---------- */
@@ -596,7 +597,7 @@ function removePin(p) {
 }
 const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
 // Each color has a matching [data-look] line in the styles. No orange: that means a weather alert.
-const LOOKS = ["daylight", "red", "blue", "gold", "purple", "camo", "teal", "frosty"];
+const LOOKS = ["daylight", "red", "blue", "gold", "lavender", "camo", "teal", "frosty"];
 function settings() {
   const h = state.here, choice = (on, name, note, onclick) => el("button", { className: "row pick", "aria-pressed": on, onclick },
     el("div", { className: "grow" }, el("strong", {}, name), note && el("small", {}, note)), on && el("span", { className: "tick", "aria-hidden": "true" }, "✓"));
@@ -621,7 +622,7 @@ function detail(p) {
       : [el("div", { className: "card" }, el("p", { className: "note" }, state.failed[p.id] ? "Couldn't reach the weather services." : "Loading…"), state.failed[p.id] && el("button", { className: "link", onclick: () => { delete state.failed[p.id]; load(p, true); } }, "Try again"))]),
     credit()];
 }
-function paint() { document.documentElement.dataset.look = state.look; document.querySelector("meta[name=theme-color]").content = state.look === "daylight" ? "#f7f7f7" : "#000000"; }
+function paint() { document.documentElement.dataset.look = state.look; document.querySelector("meta[name=theme-color]").content = ({ daylight: "#f7f7f7", lavender: "#f3eefc" })[state.look] || "#000000"; }
 function draw() {
   paint();
   if (radar.map && state.tab === "radar") { markers(); label(); }
