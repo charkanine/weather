@@ -67,13 +67,14 @@ button.row:first-child{border-top:0}
 .hl{display:flex;gap:14px;font-variant-numeric:tabular-nums;font-size:22px}
 .hl span{min-width:44px;text-align:right}
 .day{width:66px;flex:none;font-weight:700}
+.pick .tick{color:var(--accent);font-size:26px;font-weight:800}
+.remove{background:none;border:2px solid #666;border-radius:12px;font-size:17px;font-weight:700;min-height:48px;padding:0 14px;flex:none}
 .look{display:flex;gap:10px;padding:12px 0}
 .look button{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:none;font-weight:700}
 .look button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .solid{background:var(--accent);color:#000;border:0;border-radius:12px;font-weight:800;min-height:54px;padding:0 20px;width:100%}
 .solid:disabled{opacity:.45}
 .plain{background:none;border:2px solid #666;border-radius:12px;font-weight:700;min-height:54px;padding:0 20px;width:100%}
-.stack{display:grid;gap:12px;margin-top:28px}
 dialog{border:0;border-radius:20px;background:var(--card);color:#fff;padding:20px;width:min(92vw,440px);margin:12vh auto auto}
 dialog::backdrop{background:rgba(0,0,0,.75)}
 dialog form{display:grid;gap:14px}
@@ -321,7 +322,9 @@ function locate(tapped, coarse) {
   // First time: wait for a tap, so the phone's question makes sense. With a ZIP set, only ask when told to.
   if (!tapped && (!state.here || state.here.zip)) { if (state.loc === "finding") state.loc = "ask"; return draw(); }
   if (tapped) { state.loc = "finding"; draw(); }
+  const ask = state.ask = (state.ask || 0) + 1; // a newer choice cancels this one
   navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+    if (ask !== state.ask) return;
     state.loc = "ready"; state.rough = c.accuracy > 3000;
     const old = state.here;
     if (old && !old.zip && state.reports.here && milesBetween(old.lat, old.lon, c.latitude, c.longitude) < .5) return load(old);
@@ -329,6 +332,7 @@ function locate(tapped, coarse) {
     state.here = { id: "here", lat: c.latitude, lon: c.longitude }; save("here", state.here);
     load(state.here, true);
   }, e => {
+    if (ask !== state.ask) return;
     if (e.code !== 1 && !coarse) return locate(tapped, true); // no precise fix: settle for a rougher one
     state.loc = e.code === 1 ? "denied" : "failed";
     if (e.code === 1 && !state.here?.zip) { state.here = null; delete state.reports.here; save("here", null); save("reports2", state.reports); }
@@ -516,7 +520,7 @@ function pinRow(p) {
 const steps = () => [
   el("p", { className: "note" }, el("strong", { style: "color:#fff" }, "Location is blocked. To turn it on:")),
   el("ol", { className: "steps" }, ["Open the iPhone's Settings app.", "Tap Privacy & Security, then Location Services. Make sure it's on.", "Tap Safari Websites (or the browser you're using). Choose While Using the App and turn on Precise Location.", "Come back here and tap the button below."].map(t => el("li", {}, t))),
-  el("button", { className: "solid", onclick: () => location.reload() }, "I turned it on"),
+  el("button", { className: "solid", onclick: () => { if (state.tab === "settings") try { sessionStorage.setItem("retry", "1"); } catch {} location.reload(); } }, "I turned it on"),
   el("p", { className: "note" }, "Still blocked? If this link opened inside another app, open it in Safari instead. In Safari, tap the page menu in the address bar, find the website settings, and set Location to Allow.")];
 function locationHelp() {
   const zipButton = el("button", { className: "plain", onclick: () => openAdd(true) }, "Use a ZIP code instead");
@@ -533,46 +537,66 @@ function home() {
   const r = state.here && state.reports.here, out = [];
   if (r) {
     out.push(...nowPart(r, "here"));
-    if (state.here.zip) out.push(el("p", { className: "note" }, state.here.name ? `Showing ${state.here.name}, ZIP code ${state.here.zip}.` : `Showing ZIP code ${state.here.zip}.`), el("button", { className: "plain", onclick: () => locate(true) }, state.loc === "finding" ? "Finding you…" : "Use my location instead"),
-      ...(state.loc === "denied" ? [el("div", { className: "card", style: "margin-top:12px" }, steps())] : state.loc === "failed" ? [el("p", { className: "note" }, "Couldn't find your location. Try near a window.")] : []));
+    if (state.here.zip) out.push(el("p", { className: "note" }, `Showing ${state.here.name ? state.here.name + ", " : ""}ZIP code ${state.here.zip}. You can change this in Settings.`));
     else if (state.loc === "failed") out.push(el("p", { className: "note" }, "Couldn't update your location, so this is the last place you were."));
     if (state.rough) out.push(el("p", { className: "note" }, "Precise Location is off, so this may be a few miles away."));
     out.push(...fieldPart(r), ...hoursPart(r));
   } else out.push(...locationHelp());
-  out.push(el("h2", {}, "Family & friends"), el("div", { className: "card" }, state.pins.map(pinRow), el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code")));
+  out.push(el("h2", {}, "Family & friends"), el("div", { className: "card" }, state.pins.length ? state.pins.map(pinRow) : addRow()));
   if (r) out.push(...daysPart(r), sourcesPart(r));
-  out.push(el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red", "blue"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c[0].toUpperCase() + c.slice(1)))), credit());
+  out.push(credit());
   return out;
 }
 // The main screen can be your location or one pinned ZIP code.
 const isMain = p => state.here?.pin === p.id;
 function makeMain(p) {
+  state.ask = (state.ask || 0) + 1; state.loc = "ready"; scrolled.weather = 0;
   state.here = { id: "here", lat: p.lat, lon: p.lon, zip: p.zip, name: p.name, pin: p.id }; delete state.failed.here; state.rough = false;
   if (state.reports[p.id]) state.reports.here = state.reports[p.id]; else delete state.reports.here;
-  save("here", state.here); save("reports2", state.reports); load(state.here); history.back();
+  save("here", state.here); save("reports2", state.reports); draw(); load(state.here);
+}
+function removePin(p) {
+  if (!confirm(`Remove ${p.name || p.city}?`)) return;
+  if (isMain(p)) { state.ask = (state.ask || 0) + 1; state.here = null; delete state.reports.here; state.loc = "ask"; save("here", null); }
+  if (state.open === p.id) state.open = null;
+  state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); draw();
+}
+const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
+function settings() {
+  const h = state.here, choice = (on, name, note, onclick) => el("button", { className: "row pick", "aria-pressed": on, onclick },
+    el("div", { className: "grow" }, el("strong", {}, name), note && el("small", {}, note)), on && el("span", { className: "tick", "aria-hidden": "true" }, "✓"));
+  const mine = !!h && !h.zip, trouble = state.loc === "denied" ? steps() : state.loc === "failed" ? [el("p", { className: "note" }, "Couldn't find your location. Turn on Wi-Fi or move near a window, then tap My location again.")] : null;
+  return [
+    el("h2", {}, "Main screen shows"),
+    el("div", { className: "card" },
+      choice(mine, "My location", state.loc === "finding" ? "Finding you…" : "Weather right where you are", () => { scrolled.weather = 0; locate(true); }),
+      h?.zip && !state.pins.some(isMain) && choice(true, `ZIP code ${h.zip}`, "", () => {}),
+      state.pins.map(p => choice(isMain(p), p.name || p.city, p.name ? `${p.city} ${p.zip}` : p.zip, () => isMain(p) || makeMain(p)))),
+    trouble && el("div", { className: "card help", style: "margin-top:12px" }, trouble),
+    el("h2", {}, "Family & friends"),
+    el("div", { className: "card" }, state.pins.map(p => el("div", { className: "row" },
+      el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip)),
+      el("button", { className: "remove", "aria-label": `Remove ${p.name || p.city}`, onclick: () => removePin(p) }, "Remove"))), addRow()),
+    el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red", "blue"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c[0].toUpperCase() + c.slice(1))))];
 }
 function detail(p) {
   const r = state.reports[p.id];
   return [...(r ? [...nowPart(r, p.id), ...fieldPart(r), ...hoursPart(r), ...daysPart(r), sourcesPart(r)]
       : [el("div", { className: "card" }, el("p", { className: "note" }, state.failed[p.id] ? "Couldn't reach the weather services." : "Loading…"), state.failed[p.id] && el("button", { className: "link", onclick: () => { delete state.failed[p.id]; load(p, true); } }, "Try again"))]),
-    el("div", { className: "stack" }, isMain(p) ? el("p", { className: "sub" }, "This is your main screen.") : el("button", { className: "solid", onclick: () => makeMain(p) }, "Make this my main screen"), el("button", { className: "plain", onclick: () => {
-      if (!confirm(`Remove ${p.name || p.city}?`)) return;
-      if (isMain(p)) { state.here = null; delete state.reports.here; state.loc = "ask"; save("here", null); }
-      state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); history.back();
-    } }, `Remove ${p.name || p.city}`)), credit()];
+    credit()];
 }
 function draw() {
   document.documentElement.dataset.look = state.look;
   if (radar.map && state.tab === "radar") { markers(); label(); }
-  const p = state.pins.find(x => x.id === state.open), main = $("main");
+  const set = state.tab === "settings", p = !set && state.pins.find(x => x.id === state.open), main = $("main"), view = set ? "settings" : p ? p.id : "home";
   // Keep what's opened and where the hourly strip is while numbers refresh underneath.
-  const opened = [...main.querySelectorAll("details")].map(d => d.open), side = main.querySelector(".hours")?.scrollLeft || 0, same = main.dataset.view === (p?.id || "home");
-  $("top").replaceChildren(p ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", p ? el("h1", {}, p.name || p.city) : el("div", {}, state.here && state.reports.here?.place ? [el("div", { className: "brand" }, "Rowdy Skies"), el("h1", {}, state.reports.here.place)] : el("h1", {}, "Rowdy Skies")));
-  main.replaceChildren(...(p ? detail(p) : home()).filter(Boolean));
-  main.dataset.view = p?.id || "home";
+  const opened = [...main.querySelectorAll("details")].map(d => d.open), side = main.querySelector(".hours")?.scrollLeft || 0, same = main.dataset.view === view;
+  $("top").replaceChildren(p ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", set ? el("h1", {}, "Settings") : p ? el("h1", {}, p.name || p.city) : el("div", {}, state.here && state.reports.here?.place ? [el("div", { className: "brand" }, "Rowdy Skies"), el("h1", {}, state.reports.here.place)] : el("h1", {}, "Rowdy Skies")));
+  main.replaceChildren(...(set ? settings() : p ? detail(p) : home()).filter(Boolean));
+  main.dataset.view = view;
   if (same) { const now = [...main.querySelectorAll("details")]; if (now.length === opened.length) now.forEach((d, i) => d.open = opened[i]); const h = main.querySelector(".hours"); if (h) h.scrollLeft = side; }
 }
-addEventListener("popstate", e => { state.open = e.state?.pin || null; draw(); scrollTo(0, 0); });
+addEventListener("popstate", e => { state.open = e.state?.pin || null; scrolled.weather = 0; draw(); scrollTo(0, 0); });
 
 /* ---------- Radar ---------- */
 const RAD = "https://mesonet.agron.iastate.edu", LAST = 10; // eleven real pictures, five minutes apart; number 10 is the newest. Forecast pictures follow it.
@@ -589,12 +613,16 @@ function addScript() {
 function tabsBar() {
   const tab = (id, art, name) => el("button", { onclick: () => setTab(id), ...(state.tab === id ? { "aria-current": "page" } : {}) }, svg(art), name);
   const sweep = `<circle cx="32" cy="32" r="25" ${S}/><circle cx="32" cy="32" r="12" ${S}/><path d="M32 32L50 14" ${S}/><circle cx="32" cy="32" r="4" fill="currentColor"/>`;
-  $("tabs").replaceChildren(tab("weather", ART.partly(true), "Weather"), tab("radar", sweep, "Radar"));
+  const gear = `<circle cx="32" cy="32" r="15" stroke="currentColor" stroke-width="9" fill="none"/>` + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M27 5h10l2 10H25z" fill="currentColor" transform="rotate(${a} 32 32)"/>`).join("");
+  $("tabs").replaceChildren(tab("weather", ART.partly(true), "Weather"), tab("radar", sweep, "Radar"), tab("settings", gear, "Settings"));
 }
+const scrolled = {}; // where the weather was scrolled to, so it comes back to the same spot
 async function setTab(id) {
+  if (state.tab === "weather") scrolled.weather = scrollY;
   state.tab = id; tabsBar();
   $("radar").hidden = id !== "radar"; document.body.style.overflow = id === "radar" ? "hidden" : "";
-  if (id !== "radar") return pause();
+  draw();
+  if (id !== "radar") { scrollTo(0, id === "weather" ? scrolled.weather || 0 : 0); return pause(); }
   try { await addScript(); } catch { $("rtime").textContent = "Couldn't load the map"; $("rnote").textContent = "Check your connection, then tap Radar again."; return; }
   if (state.tab !== "radar") return;
   const first = !radar.map;
@@ -688,6 +716,7 @@ $("addForm").onsubmit = async e => {
   try {
     const spot = (await get(`https://api.zippopotam.us/us/${zip}`)).places[0];
     if (forHome) {
+      state.ask = (state.ask || 0) + 1; state.loc = "ready";
       state.here = { id: "here", lat: +spot.latitude, lon: +spot.longitude, zip }; delete state.reports.here; delete state.failed.here;
       save("here", state.here); $("add").close(); return load(state.here, true);
     }
@@ -701,6 +730,7 @@ $("addForm").onsubmit = async e => {
 history.scrollRestoration = "manual";
 history.replaceState(null, "");
 draw(); tabsBar(); refresh();
+try { if (sessionStorage.getItem("retry")) { sessionStorage.removeItem("retry"); setTab("settings"); locate(true); } } catch {}
 document.addEventListener("visibilitychange", () => { if (document.hidden) return pause(); draw(); refresh(); if (state.tab === "radar" && radar.map) freshRadar(); });
 setInterval(() => { if (!document.hidden && state.tab === "radar" && radar.map && !radar.playing && radar.at === LAST) freshRadar(); }, 60e3);
 setInterval(() => { if (!document.hidden && !$("add").open) refresh(); }, FRESH);
