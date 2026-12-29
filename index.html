@@ -16,7 +16,7 @@
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--blaze:#ff8c1a;--warn:var(--blaze);--fg:#fff;--on:#000;--base:#000;--edge:rgba(255,255,255,.3);--shine:rgba(255,255,255,.4);--shade:rgba(0,0,0,.35);--btn:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));
+:root{--lift:max(14px,calc(env(safe-area-inset-bottom) - 6px));--foot:calc(var(--lift) + 74px);--blaze:#ff8c1a;--warn:var(--blaze);--fg:#fff;--on:#000;--base:#000;--edge:rgba(255,255,255,.3);--shine:rgba(255,255,255,.4);--shade:rgba(0,0,0,.35);--btn:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));
  --dim:hsl(var(--h) calc(28%*var(--s)) 94%);--cut:hsl(var(--h) calc(24%*var(--s)) 20%);--glow:hsl(var(--h) calc(50%*var(--s)) var(--l));--glow2:hsl(var(--h) calc(48%*var(--s)) calc(var(--l)*.82));color-scheme:dark}
 /* Each color is a glass tint: --h hue, --s strength (0 is gray), --l how bright the glow is. Keep the glow dark enough to read small text over it. */
 [data-look=red]{--accent:#ffb0a9;--h:2;--s:1.2;--l:28%}
@@ -35,7 +35,7 @@
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--base)}
 body{color:var(--fg);font:400 20px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
- max-width:620px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent}
+ max-width:620px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(var(--foot) + 24px) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -113,11 +113,12 @@ input{background:var(--field,#000);border:2px solid #666;border-radius:12px;min-
 footer{color:var(--dim);font-size:16px;margin-top:24px}
 a{color:var(--accent)}
 .sources summary{min-height:56px;display:flex;align-items:center;font-weight:700;cursor:pointer}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:#111;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-#tabs button{flex:1;max-width:310px;height:68px;background:none;border:0;color:var(--dim);font-size:17px;font-weight:700;display:grid;justify-items:center;align-content:center;gap:2px}
+/* The floating bar. --lift is its gap from the bottom, --foot is the room it takes up in all. */
+#tabs{position:fixed;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:var(--lift);z-index:20;display:flex;gap:4px;max-width:588px;margin:auto;padding:6px;border:1px solid var(--edge);border-radius:37px;box-shadow:inset 0 1px 0 var(--shine),0 10px 28px rgba(0,0,0,.45)}
+#tabs button{flex:1;min-width:0;height:60px;border-radius:30px;background:none;border:0;color:var(--dim);font-size:17px;font-weight:700;display:grid;justify-items:center;align-content:center;gap:2px}
 #tabs svg{width:28px;height:28px;color:inherit}
 #tabs [aria-current=page]{color:var(--accent)}
-#radar{position:fixed;inset:0 0 calc(69px + env(safe-area-inset-bottom));z-index:10;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#radar{position:fixed;inset:0;z-index:10;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 #map{flex:1;min-height:0;background:#000;font:inherit}
 #map .leaflet-tile-pane .base{filter:grayscale(1) invert(1) brightness(.95) contrast(1.1)}
 #map .leaflet-bar a{background:#1b1b1b;color:#fff;border-color:#444;width:48px;height:48px;line-height:48px;font-size:26px}
@@ -126,7 +127,7 @@ a{color:var(--accent)}
 #map .leaflet-control-attribution a{color:#ccc}
 .leaflet-tooltip.tag{background:rgba(0,0,0,.8);color:#fff;border:1px solid #777;border-radius:8px;font-size:15px;font-weight:700;padding:2px 8px;box-shadow:none}
 .leaflet-tooltip.tag::before{display:none}
-#rbar{padding:10px 16px 12px;background:#111}
+#rbar{padding:10px 16px calc(var(--foot) + 10px);background:#111}
 #rbar .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px;color:var(--dim)}
 #rtime{font-size:22px;font-weight:800}
 #rbar .ctl{display:flex;gap:10px;align-items:center;margin-top:8px}
@@ -150,13 +151,13 @@ body::after{content:"";position:fixed;inset:17vh 0 0;z-index:-1;pointer-events:n
 :is(.card,.look select,dialog,.plain,.remove){border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),0 8px 24px var(--shade)}
 :is(.plain,.remove){background:var(--btn)}
 :is(#tabs,dialog){-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
-#tabs{background:hsl(var(--h) calc(36%*var(--s)) 9%/.72);border-top-color:rgba(255,255,255,.3)}
+#tabs{background:hsl(var(--h) calc(36%*var(--s)) 13%/.93)}
 #tabs button{color:hsl(var(--h) calc(22%*var(--s)) 69%)}
-#tabs [aria-current=page]{color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+#tabs [aria-current=page]{color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 var(--shine),0 2px 6px var(--shade)}
 dialog{background:hsl(var(--h) calc(33%*var(--s)) 14%/.88)}
 #rbar{background:linear-gradient(hsl(var(--h) calc(28%*var(--s)) 19%),hsl(var(--h) calc(32%*var(--s)) 7%))}
 :is([data-look=daylight],[data-look=lavender]) body::after{filter:brightness(0) opacity(.8)}
-:is([data-look=daylight],[data-look=lavender]) #tabs{background:var(--bar);border-top-color:#fff}
+:is([data-look=daylight],[data-look=lavender]) #tabs{background:var(--bar);border-color:#fff;box-shadow:0 10px 28px rgba(0,0,0,.25)}
 :is([data-look=daylight],[data-look=lavender]) #tabs button{color:var(--tab)}
 :is([data-look=daylight],[data-look=lavender]) #tabs [aria-current=page]{color:var(--fg);background:#fff}
 :is([data-look=daylight],[data-look=lavender]) dialog{background:var(--panel)}
