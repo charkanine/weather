@@ -16,20 +16,21 @@
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--lift:max(14px,calc(env(safe-area-inset-bottom) - 6px));--foot:calc(var(--lift) + 74px);--blaze:#ff8c1a;--warn:var(--blaze);--fg:#fff;--on:#000;--base:#000;--edge:rgba(255,255,255,.3);--shine:rgba(255,255,255,.4);--shade:rgba(0,0,0,.35);--btn:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));
+:root{--e6:#d5d9e2;--soft:rgba(0,0,0,.2);--knob:rgba(255,255,255,.12);--rim:rgba(255,255,255,.55);--weave:rgba(255,255,255,.05);--pane:hsl(var(--h) calc(34%*var(--s)) 12%/.82);--frame:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.2) 45%,rgba(255,255,255,.3));--lift:max(14px,calc(env(safe-area-inset-bottom) - 6px));--foot:calc(var(--lift) + 74px);--blaze:#ff8c1a;--warn:var(--blaze);--fg:#fff;--on:#000;--base:#000;--edge:rgba(255,255,255,.3);--shine:rgba(255,255,255,.4);--shade:rgba(0,0,0,.35);--btn:rgba(255,255,255,.1);--line:rgba(255,255,255,.2);--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));
  --dim:hsl(var(--h) calc(28%*var(--s)) 94%);--cut:hsl(var(--h) calc(24%*var(--s)) 20%);--glow:hsl(var(--h) calc(50%*var(--s)) var(--l));--glow2:hsl(var(--h) calc(48%*var(--s)) calc(var(--l)*.82));color-scheme:dark}
+/* --e1 to --e6 are Eppy's own colors: body light, middle and edge, hair streaks, sleeves, trim. */
 /* Each color is a glass tint: --h hue, --s strength (0 is gray), --l how bright the glow is. Keep the glow dark enough to read small text over it. */
-[data-look=red]{--accent:#ffb0a9;--h:2;--s:1.2;--l:28%}
-[data-look=blue]{--accent:#cfeaff;--h:207;--s:1;--l:32%}
-[data-look=gold]{--accent:#ffe28a;--h:44;--s:1.2;--l:25%}
-[data-look=camo]{--accent:#e6e4b4;--h:78;--s:.65;--l:25%}
-[data-look=teal]{--accent:#a8f5ec;--h:176;--s:1;--l:25%}
-[data-look=frosty]{--accent:#f2f2f2;--h:0;--s:0;--l:31%}
+[data-look=red]{--e1:#f0958c;--e2:#b03a34;--e3:#45110f;--e4:#f0655c;--e5:#4a1f1d;--accent:#ffb0a9;--h:2;--s:1.2;--l:28%}
+[data-look=blue]{--e1:#8fc4ec;--e2:#2f74ad;--e3:#0f2c47;--e4:#5fb0ea;--e5:#1f3a52;--accent:#cfeaff;--h:207;--s:1;--l:32%}
+[data-look=gold]{--e1:#ffe08a;--e2:#c1912a;--e3:#4a340a;--e4:#f2c546;--e5:#4a3a17;--accent:#ffe28a;--h:44;--s:1.2;--l:25%}
+[data-look=camo]{--e1:#b9bd85;--e2:#737a45;--e3:#2b3019;--e4:#c3c77e;--e5:#3b4126;--accent:#e6e4b4;--h:78;--s:.65;--l:25%}
+[data-look=teal]{--e1:#93e6db;--e2:#2b958a;--e3:#0b3b37;--e4:#4fd3c4;--e5:#1c4541;--accent:#a8f5ec;--h:176;--s:1;--l:25%}
+[data-look=frosty]{--e1:#d4d4d8;--e2:#85858d;--e3:#2f2f35;--e4:#c4c4cc;--e5:#3c3c42;--accent:#f2f2f2;--h:0;--s:0;--l:31%}
 /* The light looks: pale glass, dark text. Daylight is Frosty flipped, with no tint. */
-:is([data-look=daylight],[data-look=lavender]){--warn:#8f3200;--on:#fff;--field:#fff;--line:rgba(0,0,0,.18);--card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));
+:is([data-look=daylight],[data-look=lavender]){--soft:rgba(0,0,0,.09);--knob:rgba(255,255,255,.8);--rim:#fff;--weave:rgba(0,0,0,.045);--pane:rgba(255,255,255,.82);--frame:linear-gradient(160deg,hsl(var(--h) calc(34%*var(--s)) 74%/.9),hsl(var(--h) calc(34%*var(--s)) 62%/.8));--warn:#8f3200;--on:#fff;--field:#fff;--line:rgba(0,0,0,.18);--card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));
  --edge:rgba(255,255,255,.95);--shine:#fff;--shade:rgba(0,0,0,.16);--btn:rgba(255,255,255,.6);--bar:rgba(240,240,240,.92);--tab:#565656;--panel:rgba(245,245,245,.95);--rbar:linear-gradient(#f7f7f7,#e2e2e2);--rbtn:#cfcfcf;color-scheme:light}
-[data-look=daylight]{--accent:#262626;--h:0;--s:0;--l:81%;--glow2:#d0d0d0;--fg:#0d0d0d;--base:#f7f7f7;--dim:#3d3d3d;--cut:#f5f5f5}
-[data-look=lavender]{--accent:#4a2a8a;--h:262;--s:1.3;--l:84%;--glow2:hsl(262 62% 86%);--fg:#160e26;--base:#f3eefc;--dim:#443a58;--cut:#f6f2fd;
+[data-look=daylight]{--e6:#55555c;--e1:#ffffff;--e2:#c4c4ca;--e3:#75757d;--e4:#f0f0f4;--e5:#55555c;--accent:#262626;--h:0;--s:0;--l:81%;--glow2:#d0d0d0;--fg:#0d0d0d;--base:#f7f7f7;--dim:#3d3d3d;--cut:#f5f5f5}
+[data-look=lavender]{--e1:#cdb8f5;--e2:#8a68cf;--e3:#3b2470;--e4:#a987f0;--e5:#3b2d5c;--accent:#4a2a8a;--h:262;--s:1.3;--l:84%;--glow2:hsl(262 62% 86%);--fg:#160e26;--base:#f3eefc;--dim:#443a58;--cut:#f6f2fd;
  --shade:rgba(60,30,120,.16);--line:rgba(60,30,120,.2);--bar:rgba(240,234,251,.92);--tab:#5b4f74;--panel:rgba(247,243,254,.95);--rbar:linear-gradient(#f8f5fe,#e4daf7);--rbtn:#d0c1ee}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -53,6 +54,19 @@ h2{font-size:19px;font-weight:700;margin:28px 0 8px;color:var(--accent)}
 .temp{font:900 136px/1 "HelveticaNeue-CondensedBlack","AvenirNextCondensed-Heavy","Arial Narrow",Impact,sans-serif;letter-spacing:-2px;padding-top:8px}
 .now svg{width:104px;height:104px;flex:none}
 svg{color:var(--accent);display:block}
+/* Eppy the guitar god stands on his amp, under the sky icon. The amp's front is his speech bubble. */
+.now.gig{align-items:stretch}
+.gig>:first-child{flex:1;min-width:0;padding-bottom:8px}
+.gig .side{flex:none;width:94px;margin-right:16px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:8px}
+.gig .side svg{width:82px;height:82px}
+.gig .side .eppy{width:94px;height:142px;margin-bottom:-1px;filter:drop-shadow(0 0 1px rgba(255,255,255,.8)) drop-shadow(0 2px 3px var(--soft))}
+.gig .temp.wide{font-size:112px}
+@media (max-width:350px){.gig .side{margin-right:4px}.gig .temp.wide{font-size:92px}}
+.amp{position:relative;z-index:0;padding:12px;margin-bottom:18px;border:1px solid var(--rim);border-radius:22px;background:var(--frame);box-shadow:inset 0 1px 0 var(--shine),0 4px 14px var(--soft)}
+.amp::after{content:"";position:absolute;left:28px;right:28px;bottom:-9px;height:8px;opacity:.6;background:linear-gradient(90deg,var(--rim) 30px,transparent 30px calc(100% - 30px),var(--rim) calc(100% - 30px))}
+.amp>div{border:1px solid var(--rim);border-radius:12px;box-shadow:inset 0 1px 5px var(--soft);background:repeating-linear-gradient(45deg,var(--weave) 0 1px,transparent 1px 6px),repeating-linear-gradient(-45deg,var(--weave) 0 1px,transparent 1px 6px),var(--pane)}
+.amp svg{width:100%;height:42px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.amp .rowdy{padding:12px 16px 14px;overflow-wrap:anywhere}
 .sky{font-size:26px;font-weight:800}
 .sub{color:var(--dim)}
 .sub b{color:var(--fg)}
@@ -665,17 +679,30 @@ function airRows(r) {
   if (peak && Math.round(peak.uv) >= 8) line(svg(SUN), `${uvWord(Math.round(peak.uv))} UV today (${Math.round(peak.uv)}). Hat and sunscreen.`);
   return out;
 }
+// Eppy, the guitar god. Our own drawing; his colors come from --e1 to --e6.
+const EPPY = '<defs><radialGradient id="eppy" cx=".5" cy=".6" r=".62"><stop offset="0" stop-color="var(--e1)"/><stop offset="0.6" stop-color="var(--e2)"/><stop offset="1" stop-color="var(--e3)"/></radialGradient></defs><path d="M126 330V388" fill="none" stroke="#17120f" stroke-width="20"/><path d="M126 330V388" fill="none" stroke="#24242b" stroke-width="13"/><path d="M174 330V388" fill="none" stroke="#17120f" stroke-width="20"/><path d="M174 330V388" fill="none" stroke="#24242b" stroke-width="13"/><g transform="translate(120 402) scale(-1 1)"><path d="M-12 -22H12V-6Q32 -4 34 10H-13Z" fill="#2b2b33" stroke="#17120f" stroke-width="5"/><path d="M-14 9H35V15H-14Z" fill="#55555f" stroke="#17120f" stroke-width="4"/></g><path d="M111 386H129" fill="none" stroke="#d5d9e2" stroke-width="3.5"/><path d="M111 397H129" fill="none" stroke="#d5d9e2" stroke-width="3.5"/><g transform="translate(180 402) scale(1 1)"><path d="M-12 -22H12V-6Q32 -4 34 10H-13Z" fill="#2b2b33" stroke="#17120f" stroke-width="5"/><path d="M-14 9H35V15H-14Z" fill="#55555f" stroke="#17120f" stroke-width="4"/></g><path d="M171 386H189" fill="none" stroke="#d5d9e2" stroke-width="3.5"/><path d="M171 397H189" fill="none" stroke="#d5d9e2" stroke-width="3.5"/><path d="M150 146C92 138 52 170 56 212C56 232 44 246 22 256L46 262L30 284L66 268L70 280L104 256H196L230 280L234 268L270 284L254 262L278 256C256 246 244 232 244 212C248 170 208 138 150 146Z" fill="#1d1d24" stroke="#17120f" stroke-width="5"/><path d="M70 196Q72 232 48 250M80 178Q82 200 78 214M230 196Q228 232 252 250M220 178Q218 200 222 214" fill="none" stroke="var(--e4)" stroke-width="5"/><path d="M64 302Q24 302 22 268" fill="none" stroke="#17120f" stroke-width="20"/><path d="M64 302Q24 302 22 268" fill="none" stroke="var(--e5)" stroke-width="13"/><g transform="translate(20 226) rotate(-8) scale(1.05)"><path d="M6 -46L-20 4H-3L-10 44L22 -10H4L16 -46Z" fill="#ffd84a" stroke="#17120f" stroke-width="5"/></g><g transform="translate(22 250) rotate(0)"><circle r="12" fill="#efe6e0" stroke="#17120f" stroke-width="4.5"/></g><g transform="translate(23 272) rotate(-4)"><path d="M-12 -6L-19 0L-12 6M12 -6L19 0L12 6" fill="#d5d9e2" stroke="#17120f" stroke-width="3"/><rect x="-12" y="-8" width="24" height="16" rx="3" fill="#222228" stroke="#17120f" stroke-width="4"/><circle cx="-4.5" r="2.8" fill="#d5d9e2"/><circle cx="4.5" r="2.8" fill="#d5d9e2"/></g><path d="M238 302Q276 300 276 268" fill="none" stroke="#17120f" stroke-width="20"/><path d="M238 302Q276 300 276 268" fill="none" stroke="var(--e5)" stroke-width="13"/><g transform="translate(277 244) rotate(8) scale(1)"><path d="M-9 -4V-27M10 -4V-24" fill="none" stroke="#17120f" stroke-width="14"/><path d="M-9 -4V-27M10 -4V-24" fill="none" stroke="#efe6e0" stroke-width="6.5"/><path d="M-15 -8H16V7Q14 16 0 16T-15 7Z" fill="#efe6e0" stroke="#17120f" stroke-width="4"/><path d="M-13 3Q0 -4 9 4" fill="none" stroke="#17120f" stroke-width="10"/><path d="M-13 3Q0 -4 9 4" fill="none" stroke="#efe6e0" stroke-width="4"/></g><g transform="translate(276 268) rotate(4)"><path d="M-12 -6L-19 0L-12 6M12 -6L19 0L12 6" fill="#d5d9e2" stroke="#17120f" stroke-width="3"/><rect x="-12" y="-8" width="24" height="16" rx="3" fill="#222228" stroke="#17120f" stroke-width="4"/><circle cx="-4.5" r="2.8" fill="#d5d9e2"/><circle cx="4.5" r="2.8" fill="#d5d9e2"/></g><path d="M124 34H112M176 34H188" fill="none" stroke="#17120f" stroke-width="8"/><ellipse cx="108" cy="34" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><ellipse cx="192" cy="34" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><path d="M124 54H112M176 54H188" fill="none" stroke="#17120f" stroke-width="8"/><ellipse cx="108" cy="54" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><ellipse cx="192" cy="54" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><path d="M124 74H112M176 74H188" fill="none" stroke="#17120f" stroke-width="8"/><ellipse cx="108" cy="74" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><ellipse cx="192" cy="74" rx="8" ry="6.5" fill="#e8e4da" stroke="#17120f" stroke-width="4"/><path d="M137 96H163V212H137Z" fill="#2a2226" stroke="#17120f" stroke-width="5"/><path d="M140 110H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M140 127H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M140 144H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M140 161H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M140 178H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M140 195H160" fill="none" stroke="#f5c945" stroke-width="2.5"/><path d="M137 98L122 80L124 28Q136 32 150 12Q164 32 176 28L178 80L163 98Z" fill="#1d1d24" stroke="#17120f" stroke-width="5"/><path d="M150 38Q162 38 160 50Q157 62 150 68Q143 62 140 50Q138 38 150 38Z" fill="#f5c945"/><path d="M144 78V210" fill="none" stroke="#f5efe0" stroke-width="1.4"/><path d="M150 78V210" fill="none" stroke="#f5efe0" stroke-width="1.4"/><path d="M156 78V210" fill="none" stroke="#f5efe0" stroke-width="1.4"/><g transform="rotate(-7 150 16)"><ellipse cx="150" cy="16" rx="50" ry="11" fill="none" stroke="#17120f" stroke-width="12"/><path d="M-7 2L0 -17L7 2Z" transform="translate(104 12) rotate(-70)" fill="#ffd84a" stroke="#17120f" stroke-width="3.5"/><path d="M-7 2L0 -17L7 2Z" transform="translate(124 5) rotate(-28)" fill="#ffd84a" stroke="#17120f" stroke-width="3.5"/><path d="M-7 2L0 -17L7 2Z" transform="translate(150 3) rotate(0)" fill="#ffd84a" stroke="#17120f" stroke-width="3.5"/><path d="M-7 2L0 -17L7 2Z" transform="translate(176 5) rotate(28)" fill="#ffd84a" stroke="#17120f" stroke-width="3.5"/><path d="M-7 2L0 -17L7 2Z" transform="translate(196 12) rotate(70)" fill="#ffd84a" stroke="#17120f" stroke-width="3.5"/><ellipse cx="150" cy="16" rx="50" ry="11" fill="none" stroke="#ffd84a" stroke-width="6"/></g><path d="M150 190C138 190 138 174 116 166C88 158 70 180 76 206C80 226 104 226 98 244C88 260 50 262 48 300C48 340 96 354 150 354C204 354 252 340 252 300C250 262 212 260 202 244C196 226 220 226 224 206C230 180 212 158 184 166C162 174 162 190 150 190Z" fill="url(#eppy)" stroke="#17120f" stroke-width="6"/><path d="M150 190C138 190 138 174 116 166C88 158 70 180 76 206C80 226 104 226 98 244C88 260 50 262 48 300C48 340 96 354 150 354C204 354 252 340 252 300C250 262 212 260 202 244C196 226 220 226 224 206C230 180 212 158 184 166C162 174 162 190 150 190Z" fill="none" stroke="var(--e6)" stroke-width="3" transform="translate(150 268) scale(.93) translate(-150 -268)"/><path d="M72 292q-9 6-2 15t-2 17M228 292q9 6 2 15t2 17" fill="none" stroke="var(--e6)" stroke-width="4.5"/><circle cx="176" cy="252" r="16" fill="#fff" stroke="#17120f" stroke-width="4.5"/><circle cx="174" cy="253" r="8.8" fill="#17120f"/><circle cx="177" cy="249" r="3.2" fill="#fff"/><path d="M159 254Q176 228 196 246L203 239" fill="none" stroke="#17120f" stroke-width="7"/><path d="M171 269V279M181 268V275" fill="none" stroke="#17120f" stroke-width="4"/><path d="M164 226Q182 214 202 228" fill="none" stroke="#17120f" stroke-width="13"/><path d="M164 226Q182 214 202 228" fill="none" stroke="#fff" stroke-width="6"/><path d="M96 290C112 296 132 290 150 284C168 290 188 296 204 290C210 318 196 338 182 346L172 336L166 364L156 350L150 388L144 350L134 364L128 336L118 346C104 338 90 318 96 290Z" fill="#e6e8ee" stroke="#17120f" stroke-width="5"/><path d="M124 308Q126 322 132 334M150 318V346M176 308Q174 322 168 334" fill="none" stroke="#9da3b0" stroke-width="3.5"/><path d="M134 298Q152 306 170 292Q168 316 151 317Q136 316 134 298Z" fill="#241a1c" stroke="#17120f" stroke-width="4"/><path d="M150 282C138 270 114 274 100 290C120 298 140 296 150 289C160 296 180 298 200 290C186 274 162 270 150 282Z" fill="#fff" stroke="#17120f" stroke-width="5"/><path d="M156 172C186 170 208 186 212 208C198 202 186 204 177 209C166 236 140 266 92 286C99 275 101 267 99 261C93 266 86 268 78 268C90 254 95 238 97 222C102 192 126 173 156 172Z" fill="#1d1d24" stroke="#17120f" stroke-width="5"/><path d="M172 190Q156 232 112 266M150 186Q122 206 108 246" fill="none" stroke="var(--e4)" stroke-width="6"/>';
+function eppy() {
+  const b = document.createElement("span");
+  b.innerHTML = `<svg class="eppy" viewBox="0 -20 300 452" role="img" aria-label="Eppy the guitar god" stroke-linecap="round" stroke-linejoin="round">${EPPY}</svg>`;
+  return b.firstChild;
+}
+function amp(line) {
+  const knob = (turn, i) => `<g transform="translate(${15 + i * 31} 13)"><circle r="10" fill="var(--knob)" stroke="currentColor" stroke-width="2"/><path d="M0 -2V-8" transform="rotate(${turn})" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  const panel = document.createElement("span");
+  panel.innerHTML = `<svg viewBox="0 0 300 26" aria-hidden="true">${[-40, 20, -10, 55, 0, -60].map(knob).join("")}<rect x="222" y="6" width="26" height="14" rx="7" fill="var(--knob)" stroke="currentColor" stroke-width="2"/><circle cx="241" cy="13" r="4" fill="currentColor"/><circle cx="277" cy="13" r="9" fill="currentColor" opacity=".25"/><circle cx="277" cy="13" r="5" fill="currentColor"/></svg>`;
+  return el("div", { className: "amp" }, el("div", {}, panel.firstChild, el("p", { className: "rowdy" }, line)));
+}
 function nowPart(r, id) {
   const d = r.days[0], busy = Object.keys(state.busy).some(k => k.startsWith(id + "@"));
+  // Eppy steps aside whenever there's no witty line, like during a serious alert.
+  const line = rowdyLine(r, id), extras = [el("div", { className: "wet" }, soonRow(r)), ...airRows(r)];
   return [
-    el("div", { className: "now" },
-      el("div", {}, el("div", { className: "temp" }, deg(r.temp)), el("div", { className: "sky" }, skyName(r.sky, r.isDay)),
+    el("div", { className: line ? "now gig" : "now" },
+      el("div", {}, el("div", { className: deg(r.temp).length > 3 ? "temp wide" : "temp" }, deg(r.temp)), el("div", { className: "sky" }, skyName(r.sky, r.isDay)),
         r.feels !== null && el("div", { className: "sub" }, "Feels like ", el("b", {}, deg(r.feels))),
-        d && el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high)), "  Low ", el("b", {}, deg(d.low)))),
-      skyIcon(r.sky, r.isDay)),
-    el("div", { className: "wet" }, soonRow(r)),
-    ...airRows(r),
-    rowdyLine(r, id) && el("p", { className: "rowdy" }, rowdyLine(r, id)),
+        d && el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high)), "  Low ", el("b", {}, deg(d.low))), line && extras),
+      line ? el("div", { className: "side" }, skyIcon(r.sky, r.isDay), eppy()) : skyIcon(r.sky, r.isDay)),
+    ...(line ? [amp(line)] : extras),
     el("div", { className: "refresh" }, el("span", {}, `${state.failed[id] ? "Couldn't refresh. " : ""}Updated ${ago(r.fetched)}`),
       el("button", { className: "link", disabled: busy, onclick: () => refresh(true) }, busy ? "Refreshing…" : "Refresh")),
     ...r.alerts.map(a => el("details", { className: "alert" }, el("summary", {}, a.event, el("span", { className: "quip" }, alertLine(a, id, r.fetched))), el("div", {}, ...[a.headline, a.instruction, a.details].filter(Boolean).map(t => el("p", {}, t))))),
