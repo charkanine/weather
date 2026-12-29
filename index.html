@@ -26,9 +26,9 @@
 [data-look=camo]{--accent:#e6e4b4;--h:78;--s:.65;--l:25%}
 [data-look=teal]{--accent:#a8f5ec;--h:176;--s:1;--l:25%}
 [data-look=frosty]{--accent:#f2f2f2;--h:0;--s:0;--l:31%}
-/* Daylight flips the glass: light panels, dark green text. */
-[data-look=daylight]{--accent:#0a4a1b;--h:132;--s:1;--l:78%;--glow2:hsl(132 42% 77%);--warn:#8f3200;--fg:#0b1a0f;--on:#fff;--base:hsl(130 34% 90%);--dim:#2c4433;--cut:#eef7ef;--line:rgba(10,50,20,.2);
- --card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));--edge:rgba(255,255,255,.95);--shine:#fff;--shade:rgba(20,70,35,.18);--btn:rgba(255,255,255,.6);color-scheme:light}
+/* Daylight is Frosty flipped: light gray glass, dark text, no tint. */
+[data-look=daylight]{--accent:#262626;--h:0;--s:0;--l:81%;--glow2:#d0d0d0;--warn:#8f3200;--fg:#0d0d0d;--on:#fff;--base:#f7f7f7;--dim:#3d3d3d;--cut:#f5f5f5;--line:rgba(0,0,0,.18);
+ --card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.45) 45%,rgba(255,255,255,.6));--edge:rgba(255,255,255,.95);--shine:#fff;--shade:rgba(0,0,0,.16);--btn:rgba(255,255,255,.6);color-scheme:light}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--base)}
@@ -137,13 +137,13 @@ dialog{background:hsl(var(--h) calc(33%*var(--s)) 14%/.88)}
 #rbar{background:linear-gradient(hsl(var(--h) calc(28%*var(--s)) 19%),hsl(var(--h) calc(32%*var(--s)) 7%))}
 [data-look=daylight]{--field:#fff}
 [data-look=daylight] body::after{filter:brightness(0) opacity(.8)}
-[data-look=daylight] #tabs{background:rgba(236,247,238,.92);border-top-color:#fff}
-[data-look=daylight] #tabs button{color:#3f5a47}
-[data-look=daylight] #tabs [aria-current=page]{color:#0b1a0f;background:#fff}
-[data-look=daylight] dialog{background:rgba(240,249,241,.95)}
-[data-look=daylight] :is(.plain,.remove,.look select){border-color:rgba(13,85,32,.45)}
-[data-look=daylight] #rbar{background:linear-gradient(#f3faf4,#dcefe0)}
-[data-look=daylight] :is(#rhome,#rlive){background:#c3dcc9}
+[data-look=daylight] #tabs{background:rgba(240,240,240,.92);border-top-color:#fff}
+[data-look=daylight] #tabs button{color:#565656}
+[data-look=daylight] #tabs [aria-current=page]{color:#0d0d0d;background:#fff}
+[data-look=daylight] dialog{background:rgba(245,245,245,.95)}
+[data-look=daylight] :is(.plain,.remove,.look select){border-color:rgba(0,0,0,.4)}
+[data-look=daylight] #rbar{background:linear-gradient(#f7f7f7,#e2e2e2)}
+[data-look=daylight] :is(#rhome,#rlive){background:#cfcfcf}
 </style>
 </head>
 <body>
@@ -621,7 +621,7 @@ function detail(p) {
       : [el("div", { className: "card" }, el("p", { className: "note" }, state.failed[p.id] ? "Couldn't reach the weather services." : "Loading…"), state.failed[p.id] && el("button", { className: "link", onclick: () => { delete state.failed[p.id]; load(p, true); } }, "Try again"))]),
     credit()];
 }
-function paint() { document.documentElement.dataset.look = state.look; document.querySelector("meta[name=theme-color]").content = state.look === "daylight" ? "#dfefe2" : "#000000"; }
+function paint() { document.documentElement.dataset.look = state.look; document.querySelector("meta[name=theme-color]").content = state.look === "daylight" ? "#f7f7f7" : "#000000"; }
 function draw() {
   paint();
   if (radar.map && state.tab === "radar") { markers(); label(); }
