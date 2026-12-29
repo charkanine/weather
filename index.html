@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rowdy Skies</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://basemap.nationalmap.gov https://mesonet.agron.iastate.edu; connect-src 'self' https://mesonet.agron.iastate.edu https://api.weather.gov https://api.open-meteo.com https://api.zippopotam.us">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://basemap.nationalmap.gov https://mesonet.agron.iastate.edu; connect-src 'self' https://mesonet.agron.iastate.edu https://api.weather.gov https://api.open-meteo.com https://air-quality-api.open-meteo.com https://api.zippopotam.us">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
@@ -82,6 +82,18 @@ button.row:first-child{border-top:0}
 .hl span{min-width:44px;text-align:right}
 .day{width:66px;flex:none;font-weight:700}
 .pick .tick{color:var(--accent);font-size:26px;font-weight:800}
+.go{color:var(--accent);font-size:26px;font-weight:700;margin-left:-4px}
+.soon{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:700;padding:8px 0 2px}
+.soon svg{width:30px;height:30px;flex:none}
+.hr{display:grid;grid-template-columns:60px 34px 48px 1fr auto;align-items:center;gap:8px;min-height:54px;border-top:1px solid var(--line)}
+.hr:first-child{border-top:0}
+.hr svg{width:32px;height:32px}
+.hr small{color:var(--dim);font-size:17px}
+.hr b{font-size:23px}
+.hr .w{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+.hr .w svg{width:20px;height:20px}
+.hr .g{display:block;text-align:right;font-weight:400}
+@media (max-width:350px){.hr{grid-template-columns:50px 26px 40px 1fr auto;gap:4px}.hr small{font-size:15px}.hr .w{font-size:18px}}
 .remove{background:none;border:2px solid #666;border-radius:12px;font-size:17px;font-weight:700;min-height:48px;padding:0 14px;flex:none}
 .look{position:relative}
 .look select{appearance:none;-webkit-appearance:none;font:inherit;font-weight:700;color:var(--accent);background:var(--card);border:2px solid var(--accent);border-radius:12px;width:100%;min-height:56px;padding:0 48px 0 16px;cursor:pointer}
@@ -229,20 +241,26 @@ const periodF = p => !p || typeof p.temperature !== "number" ? null : p.temperat
 const periodRain = p => p?.probabilityOfPrecipitation?.value ?? null;
 
 /* model = Open-Meteo, nws = National Weather Service, alerts = null when that check failed */
-function combine({ model, nws, alerts, lat, lon, now }) {
+function combine({ model, nws, alerts, air, lat, lon, now }) {
   const zone = nws?.zone || model?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const h = model?.hourly;
-  const mh = (h?.time || []).map((s, i) => ({ t: s * 1000, temp: h.temperature_2m[i], rain: h.precipitation_probability[i], code: h.weather_code[i], pressure: h.pressure_msl[i], date: localParts(s * 1000, zone).day, hour: localParts(s * 1000, zone).hour, isDay: h.is_day[i] === 1 }));
+  const mh = (h?.time || []).map((s, i) => ({ t: s * 1000, temp: h.temperature_2m[i], rain: h.precipitation_probability[i], code: h.weather_code[i], pressure: h.pressure_msl[i], date: localParts(s * 1000, zone).day, hour: localParts(s * 1000, zone).hour, isDay: h.is_day[i] === 1,
+    wind: h.wind_speed_10m?.[i], windFrom: h.wind_direction_10m?.[i], gust: h.wind_gusts_10m?.[i], uv: h.uv_index?.[i] }));
   const byHour = new Map(mh.map(x => [hourKey(x.t), x]));
   const nwsHour = new Map((nws?.hourly || []).map(p => [hourKey(Date.parse(p.startTime)), p]));
   const k0 = hourKey(now);
 
-  const hours = [];
-  for (let k = k0; k < k0 + 24; k++) {
+  const num = v => typeof v === "number" ? v : null;
+  const all = []; // every hour ahead, for the 24-hour strip and the day details
+  for (let k = k0; k < k0 + 192; k++) {
     const m = byHour.get(k), n = nwsHour.get(k), temp = mean([m?.temp, periodF(n)]);
     if (temp === null) continue;
-    hours.push({ t: k * HOUR, temp, rain: mean([m?.rain, periodRain(n)]), sky: skyFromText(n?.shortForecast) || skyFromCode(m?.code) || "cloudy", isDay: m ? m.isDay : n.isDaytime });
+    all.push({ t: k * HOUR, temp, rain: mean([m?.rain, periodRain(n)]), sky: skyFromText(n?.shortForecast) || skyFromCode(m?.code) || "cloudy", isDay: m ? m.isDay : n.isDaytime,
+      wind: num(m?.wind), windFrom: num(m?.windFrom), gust: num(m?.gust), uv: num(m?.uv), date: localParts(k * HOUR, zone).day });
   }
+  const hours = all.filter(x => x.t < (k0 + 24) * HOUR);
+  const airHours = (air?.hourly?.time || []).map((s, i) => ({ t: s * 1000, aqi: air.hourly.us_aqi[i] })).filter(x => hourKey(x.t) >= k0);
+  const sunOn = (list, day) => { const s = (list || []).find(x => localParts(x * 1000, zone).day === day); return s ? s * 1000 : null; };
 
   // Right now: the middle of up to three readings, so one bad number can't skew it.
   const readings = [], cur = model?.current, st = nws?.station, nowPeriod = nwsHour.get(k0);
@@ -268,14 +286,17 @@ function combine({ model, nws, alerts, lat, lon, now }) {
     const low = mean([nightHours.length >= 10 ? min(nightHours.map(x => x.temp)) : null, periodF(np)]);
     if (high === null && low === null) continue;
     const ahead = [...dayHours, ...nightHours].filter(x => hourKey(x.t) >= k0);
-    days.push({ day, high, low, rain: mean([max(ahead.map(x => x.rain)), max(periods.map(periodRain))]),
+    const mine = all.filter(x => x.date === day);
+    days.push({ day, high, low, hours: mine.map(({ date, ...x }) => x), sunrise: sunOn(model?.daily?.sunrise, day), sunset: sunOn(model?.daily?.sunset, day),
+      uv: max(mine.map(x => x.uv)), aqi: max(airHours.filter(x => localParts(x.t, zone).day === day).map(x => x.aqi)), rain: mean([max(ahead.map(x => x.rain)), max(periods.map(periodRain))]),
       sky: skyFromText(dp?.shortForecast) || skyFromText(np?.shortForecast) || skyFromCode(max(ahead.map(x => x.code))) || "cloudy" });
   }
 
   const p0 = byHour.get(k0)?.pressure, p3 = byHour.get(k0 - 3)?.pressure;
   const nextOf = list => { const s = (list || []).find(x => x * 1000 > now); return s ? s * 1000 : null; };
-  const num = v => typeof v === "number" ? v : null;
-  return { lat, lon, zone, fetched: now, temp, place: nws?.place || null,
+  // Rain in 15-minute steps. Each amount covers the 15 minutes before its time.
+  const q = model?.minutely_15, soon = (q?.time || []).map((s, i) => ({ end: s * 1000, mm: q.precipitation[i], sky: skyFromCode(q.weather_code?.[i]) }));
+  return { v: 2, soon, wetNow: st?.text ? WET.includes(skyFromText(st.text)) : null, aqi: num(air?.current?.us_aqi), lat, lon, zone, fetched: now, temp, place: nws?.place || null,
     feels: num(cur?.apparent_temperature) !== null && num(cur?.temperature_2m) !== null ? temp + cur.apparent_temperature - cur.temperature_2m : null,
     sky: skyFromText(st?.text) || skyFromText(nowPeriod?.shortForecast) || skyFromCode(cur?.weather_code) || "cloudy",
     isDay: cur ? cur.is_day === 1 : nowPeriod ? nowPeriod.isDaytime : true,
@@ -286,6 +307,30 @@ function combine({ model, nws, alerts, lat, lon, now }) {
     pressureChange: num(p0) !== null && num(p3) !== null ? (p0 - p3) * 0.02953 : null,
     sunrise: nextOf(model?.daily?.sunrise), sunset: nextOf(model?.daily?.sunset) };
 }
+/* The rain countdown: { kind, stops, min } or null when there's nothing worth saying. */
+const WET = ["drizzle", "rain", "thunder", "sleet", "snow"], STEP = 15 * 60e3;
+function rainSoon(r, now) {
+  if (!r.soon?.length || now - r.fetched > 40 * 60e3) return null; // too old to count down from
+  const steps = r.soon.filter(x => x.end > now && typeof x.mm === "number"), wet = x => x.mm >= .1;
+  if (!steps.length) return null;
+  const kind = x => x.sky === "snow" ? "Snow" : x.sky === "sleet" ? "Ice or sleet" : "Rain";
+  const i = steps.findIndex(wet);
+  if (i < 0) return null;
+  if (i === 0 && r.wetNow !== false) { // falling now: when do two dry steps in a row begin?
+    const d = steps.findIndex((x, n) => n && !wet(x) && steps[n + 1] && !wet(steps[n + 1]));
+    return d < 0 ? null : { kind: kind(steps[0]), stops: true, min: (steps[d].end - STEP - now) / 60e3 };
+  }
+  const start = Math.max(now, steps[i].end - STEP), min = (start - now) / 60e3;
+  const chance = r.hours.find(h => hourKey(h.t) === hourKey(start))?.rain;
+  if (min > 120 || (typeof chance === "number" && chance < 30)) return null; // far off, or the forecasts don't agree
+  return { kind: kind(steps[i]), stops: false, min };
+}
+function rainSoonText(s) {
+  const m = Math.round(s.min / 5) * 5, far = m >= 105 ? "about 2 hours" : m >= 75 ? "about an hour and a half" : m >= 55 ? "about an hour" : `about ${m} minutes`;
+  return m < 5 ? `${s.kind} ${s.stops ? "should stop" : "could start"} any minute` : `${s.kind} ${s.stops ? "should stop" : "starts"} in ${m > 135 ? `about ${Math.round(m / 60)} hours` : far}`;
+}
+const uvWord = v => v < 3 ? "Low" : v < 6 ? "Moderate" : v < 8 ? "High" : v < 11 ? "Very high" : "Extreme";
+const airWord = v => v <= 50 ? "Good" : v <= 100 ? "Fair" : v <= 150 ? "Poor" : v <= 200 ? "Unhealthy" : v <= 300 ? "Very unhealthy" : "Hazardous";
 function clock(t, zone) { return new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(t); }
 function milesBetween(a, b, c, d) {
   const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
@@ -328,20 +373,21 @@ async function getStation(url, lat, lon) {
   }
   return null;
 }
-const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,wind_direction_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,is_day,pressure_msl&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=8&past_days=1`);
+const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,wind_direction_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,is_day,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&minutely_15=precipitation,weather_code&forecast_minutely_15=20&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=8&past_days=1`);
+const getAir = (lat, lon) => get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi&hourly=us_aqi&timeformat=unixtime&timezone=auto&forecast_days=7`);
 const getAlerts = async (lat, lon) => (await get(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)).features.map(f => ({ event: f.properties.event, severity: f.properties.severity, headline: f.properties.headline, details: f.properties.description, instruction: f.properties.instruction }));
 
 async function getReport(lat, lon) {
   lat = +lat.toFixed(4); lon = +lon.toFixed(4);
-  const [model, nws, alerts] = await Promise.all([quiet(getModel(lat, lon)), quiet(getNWS(lat, lon)), quiet(getAlerts(lat, lon))]);
-  return combine({ model, nws, alerts, lat, lon, now: Date.now() });
+  const [model, nws, alerts, air] = await Promise.all([quiet(getModel(lat, lon)), quiet(getNWS(lat, lon)), quiet(getAlerts(lat, lon)), quiet(getAir(lat, lon))]);
+  return combine({ model, nws, alerts, air, lat, lon, now: Date.now() });
 }
 
 /* ---------- What's saved on this phone ---------- */
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const OLD_LOOKS = { glass: "frosty", pink: "camo", green: "camo", purple: "lavender" }; // colors that were replaced
-const state = { here: read("here", null), pins: read("pins", []), reports: read("reports2", {}), look: OLD_LOOKS[read("look", "camo")] || read("look", "camo"), failed: {}, busy: {}, loc: "finding", tab: "weather", rough: false, open: null };
+const state = { here: read("here", null), pins: read("pins", []), reports: read("reports2", {}), look: OLD_LOOKS[read("look", "camo")] || read("look", "camo"), failed: {}, busy: {}, loc: "finding", tab: "weather", rough: false, open: null, day: null };
 
 /* ---------- Loading ---------- */
 const FRESH = 10 * 60e3;
@@ -349,7 +395,7 @@ const current = p => p.id === "here" ? state.here && state.here.lat === p.lat &&
 const loaded = () => state.tab === "settings" || draw(); // Settings shows no weather, and a redraw would shut an open drop-down
 async function load(place, force) {
   const r = state.reports[place.id], ticket = `${place.id}@${place.lat},${place.lon}`;
-  if (state.busy[ticket] || (!force && r && Date.now() - r.fetched < FRESH)) return;
+  if (state.busy[ticket] || (!force && r?.v === 2 && Date.now() - r.fetched < FRESH)) return;
   state.busy[ticket] = true; loaded();
   try {
     const report = await getReport(place.lat, place.lon);
@@ -418,6 +464,7 @@ const skyIcon = (sky, isDay) => svg(ART[sky](isDay), skyName(sky, isDay));
 const arrow = from => svg(`<g transform="rotate(${from + 180} 32 32)"><path d="M32 6l18 48-18-11-18 11z" fill="currentColor"/></g>`);
 const RISE = up => svg(`<path d="M8 50h48M20 42a12 12 0 0 1 24 0M32 ${up ? "8v14M25 15l7-7 7 7" : "8v14M25 15l7 7 7-7"}M10 30l5 4M54 30l-5 4" ${S} stroke-linejoin="round"/>`);
 const DROP = () => svg('<path d="M32 7c9 12 17 21 17 32a17 17 0 0 1-34 0c0-11 8-20 17-32z" fill="currentColor"/>');
+const HAZE = () => svg(`<path d="M10 20h34M20 32h34M10 44h34" ${S}/>`);
 const GAUGE = () => svg(`<circle cx="32" cy="32" r="23" ${S}/><path d="M32 32l10-10" ${S}/><circle cx="32" cy="32" r="4" fill="currentColor"/>`);
 function moonIcon(i) {
   // Lit part: a half disc on the lit side, plus or minus an ellipse.
@@ -506,6 +553,20 @@ function rowdyLine(r, id = "here") {
   const mood = rough ? r.sky : r.temp >= 95 ? "hot" : r.temp <= 32 ? "cold" : (r.wind ?? 0) >= 20 || (r.gust ?? 0) >= 30 ? "wind" : r.sky === "clear" ? (r.isDay ? "day" : "night") : r.sky;
   return pick(id, r.fetched, ROWDY[mood]);
 }
+function soonRow(r) {
+  const s = rainSoon(r, Date.now());
+  return s && el("p", { className: "soon" }, s.kind === "Rain" ? DROP() : svg(ART[s.kind === "Snow" ? "snow" : "sleet"]()), el("span", {}, rainSoonText(s)));
+}
+// Air and sun only speak up here when they're bad. The day details always show them.
+function airRows(r) {
+  const out = [], line = (icon, t) => out.push(el("p", { className: "soon" }, icon, el("span", {}, t)));
+  const today = localParts(Date.now(), r.zone).day, fresh = Date.now() - r.fetched < 3 * HOUR;
+  if (fresh && r.aqi > 100 && !r.alerts.some(a => /air quality|smoke/i.test(a.event)))
+    line(HAZE(), `${airWord(r.aqi)} air right now (${Math.round(r.aqi)}). ${r.aqi > 200 ? "Stay inside and shut the windows." : r.aqi > 150 ? "Keep it short outside." : "Take it easy out there."}`);
+  const peak = (r.days.find(d => d.day === today)?.hours || []).filter(h => h.t > Date.now() - HOUR && h.uv !== null).sort((a, b) => b.uv - a.uv)[0];
+  if (peak && Math.round(peak.uv) >= 8) line(svg(SUN), `${uvWord(Math.round(peak.uv))} UV today (${Math.round(peak.uv)}). Hat and sunscreen.`);
+  return out;
+}
 function nowPart(r, id) {
   const d = r.days[0], busy = Object.keys(state.busy).some(k => k.startsWith(id + "@"));
   return [
@@ -514,6 +575,8 @@ function nowPart(r, id) {
         r.feels !== null && el("div", { className: "sub" }, "Feels like ", el("b", {}, deg(r.feels))),
         d && el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high)), "  Low ", el("b", {}, deg(d.low)))),
       skyIcon(r.sky, r.isDay)),
+    el("div", { className: "wet" }, soonRow(r)),
+    ...airRows(r),
     rowdyLine(r, id) && el("p", { className: "rowdy" }, rowdyLine(r, id)),
     el("div", { className: "refresh" }, el("span", {}, `${state.failed[id] ? "Couldn't refresh. " : ""}Updated ${ago(r.fetched)}`),
       el("button", { className: "link", disabled: busy, onclick: () => refresh(true) }, busy ? "Refreshing…" : "Refresh")),
@@ -542,18 +605,40 @@ function hoursPart(r) {
 }
 function daysPart(r) {
   const today = localParts(Date.now(), r.zone).day, f = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
-  return [el("h2", {}, "Next 7 days"), el("div", { className: "card" }, r.days.filter(d => d.day >= today).map(d => el("div", { className: "row" },
+  return [el("h2", {}, "Next 7 days"), el("div", { className: "card" }, r.days.filter(d => d.day >= today).map(d => el(d.hours?.length ? "button" : "div", { className: "row", ...(d.hours?.length ? { onclick: () => openDay(d.day) } : {}) },
     el("span", { className: "day" }, d.day === today ? "Today" : f.format(Date.parse(d.day + "T12:00:00Z"))), skyIcon(d.sky, true), el("small", { className: "grow" }, rainText(d.rain)),
-    el("span", { className: "hl" }, el("span", { "aria-label": "High " + deg(d.high) }, el("b", {}, deg(d.high))), el("span", { className: "sub", "aria-label": "Low " + deg(d.low) }, deg(d.low))))))];
+    el("span", { className: "hl" }, el("span", { "aria-label": "High " + deg(d.high) }, el("b", {}, deg(d.high))), el("span", { className: "sub", "aria-label": "Low " + deg(d.low) }, deg(d.low))), d.hours?.length ? el("span", { className: "go", "aria-hidden": "true" }, "›") : null)))];
+}
+function openDay(day) {
+  history.replaceState({ ...history.state, y: scrollY }, ""); // so Back returns to the same spot
+  history.pushState({ pin: state.open, day }, ""); state.day = day; draw(); scrollTo(0, 0);
+}
+const dayName = (day, zone) => day === localParts(Date.now(), zone).day ? "Today" : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" }).format(Date.parse(day + "T12:00:00Z"));
+function dayPart(r, d) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: r.zone, hour: "numeric" }), list = d.hours.filter(h => h.t > Date.now() - HOUR), rows = [];
+  if (d.sunrise) rows.push(row(RISE(true), "Sunrise", clock(d.sunrise, r.zone)));
+  if (d.sunset) rows.push(row(RISE(false), "Sunset", clock(d.sunset, r.zone)));
+  if (d.uv !== null) rows.push(row(svg(SUN), "Peak UV", `${Math.round(d.uv)}, ${uvWord(Math.round(d.uv)).toLowerCase()}`));
+  if (d.aqi !== null) rows.push(row(HAZE(), "Air quality", `${Math.round(d.aqi)}, ${airWord(d.aqi).toLowerCase()}`));
+  return [
+    el("div", { className: "now", style: "padding-top:8px" }, el("div", {}, el("div", { className: "sky" }, skyName(d.sky, true)),
+      el("div", { className: "sub" }, "High ", el("b", {}, deg(d.high))), el("div", { className: "sub" }, "Overnight low ", el("b", {}, deg(d.low))),
+      rainText(d.rain) && el("div", { className: "sub" }, "Rain or snow ", el("b", {}, rainText(d.rain)))), skyIcon(d.sky, true)),
+    rows.length ? el("div", { className: "card", style: "margin-top:12px" }, rows) : null,
+    el("h2", {}, "Hour by hour"),
+    el("div", { className: "card" }, el("div", { className: "hr", "aria-hidden": "true" }, ["", "", "Temp", "Rain", "Wind, mph"].map(t => el("small", {}, t))), list.map(h => el("div", { className: "hr" }, el("small", {}, f.format(h.t)), skyIcon(h.sky, h.isDay), el("b", {}, deg(h.temp)), el("small", { "aria-label": rainText(h.rain) && "Chance of rain or snow " + rainText(h.rain) }, rainText(h.rain)),
+      h.wind === null ? el("span") : el("span", {}, el("span", { className: "w" }, h.windFrom !== null && h.wind >= 1 ? arrow(h.windFrom) : null, `${Math.round(h.wind)}${h.windFrom !== null && h.wind >= 1 ? " " + DIR[dirIndex(h.windFrom)] : ""}`),
+        h.gust !== null && h.gust >= h.wind + 10 && h.gust >= 20 ? el("small", { className: "g" }, `gusts ${Math.round(h.gust)}`) : null)))),
+    el("p", { className: "note" }, "Wind letters show where it blows from. The arrow points where it's headed."), credit()];
 }
 const sourcesPart = r => el("details", { className: "card sources", style: "margin-top:28px" }, el("summary", {}, "What each source says now"),
   r.readings.map(x => el("div", { className: "row" }, el("div", { className: "grow" }, x.source, el("small", {}, x.note)), el("strong", { className: "big" }, deg(x.temp)))));
 const credit = () => { const a = (t, h) => el("a", { href: h, target: "_blank", rel: "noopener" }, t);
-  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Radar and radar forecast from the National Weather Service and NOAA by way of Iowa State University. Forecast radar is a computer's best guess. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
+  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " and its CAMS air quality data (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Radar and radar forecast from the National Weather Service and NOAA by way of Iowa State University. Forecast radar is a computer's best guess. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
 
 function pinRow(p) {
   const r = state.reports[p.id];
-  return el("button", { className: "row", onclick: () => { state.open = p.id; history.pushState({ pin: p.id }, ""); draw(); scrollTo(0, 0); load(p); } },
+  return el("button", { className: "row", onclick: () => { state.open = p.id; state.day = null; history.pushState({ pin: p.id }, ""); draw(); scrollTo(0, 0); load(p); } },
     el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip), isMain(p) ? el("small", { style: "color:var(--accent)" }, "Main screen") : null, r?.alerts.length ? el("span", { className: "warn" }, "Weather alert") : null),
     r ? skyIcon(r.sky, r.isDay) : null, el("span", { className: r ? "big" : "sub" }, r ? deg(r.temp) : state.failed[p.id] ? "Unavailable" : "Loading…"));
 }
@@ -590,7 +675,7 @@ function home() {
 // The main screen can be your location or one pinned ZIP code.
 const isMain = p => state.here?.pin === p.id;
 function makeMain(p) {
-  state.ask = (state.ask || 0) + 1; state.loc = "ready"; scrolled.weather = 0;
+  state.ask = (state.ask || 0) + 1; state.loc = "ready"; scrolled.weather = 0; state.day = null;
   state.here = { id: "here", lat: p.lat, lon: p.lon, zip: p.zip, name: p.name, pin: p.id }; delete state.failed.here; state.rough = false;
   if (state.reports[p.id]) state.reports.here = state.reports[p.id]; else delete state.reports.here;
   save("here", state.here); save("reports2", state.reports); draw(); load(state.here);
@@ -598,7 +683,7 @@ function makeMain(p) {
 function removePin(p) {
   if (!confirm(`Remove ${p.name || p.city}?`)) return;
   if (isMain(p)) { state.ask = (state.ask || 0) + 1; state.here = null; delete state.reports.here; state.loc = "ask"; save("here", null); }
-  if (state.open === p.id) state.open = null;
+  if (state.open === p.id) { state.open = null; state.day = null; }
   state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); draw();
 }
 const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
@@ -632,16 +717,17 @@ function paint() { document.documentElement.dataset.look = state.look; document.
 function draw() {
   paint();
   if (radar.map && state.tab === "radar") { markers(); label(); }
-  const set = state.tab === "settings", p = !set && state.pins.find(x => x.id === state.open), main = $("main"), view = set ? "settings" : p ? p.id : "home";
+  const set = state.tab === "settings", p = !set && state.pins.find(x => x.id === state.open), main = $("main");
+  const r = set ? null : state.reports[p ? p.id : "here"], d = r && (p || state.here) && state.day && r.days.find(x => x.day === state.day && x.hours?.length), view = (set ? "settings" : p ? p.id : "home") + (d ? d.day : "");
   // Keep what's opened and where the hourly strip is while numbers refresh underneath.
   const opened = [...main.querySelectorAll("details")].map(d => d.open), side = main.querySelector(".hours")?.scrollLeft || 0, same = main.dataset.view === view;
   const place = state.here && state.reports.here?.place;
-  $("top").replaceChildren(p ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", set ? el("h1", {}, "Settings") : p ? el("h1", {}, p.name || p.city) : el("div", { className: "mast" }, el(place ? "div" : "h1", { className: "brand" }, "Rowdy Skies"), place && el("h1", {}, place)));
-  main.replaceChildren(...(set ? settings() : p ? detail(p) : home()).filter(Boolean));
+  $("top").replaceChildren(p || d ? el("button", { className: "link", onclick: () => history.back(), "aria-label": "Back" }, "‹ Back") : "", set ? el("h1", {}, "Settings") : d ? el("div", {}, el("h1", {}, dayName(d.day, r.zone)), el("div", { className: "sub" }, p ? p.name || p.city : r.place || "Your location")) : p ? el("h1", {}, p.name || p.city) : el("div", { className: "mast" }, el(place ? "div" : "h1", { className: "brand" }, "Rowdy Skies"), place && el("h1", {}, place)));
+  main.replaceChildren(...(set ? settings() : d ? dayPart(r, d) : p ? detail(p) : home()).filter(Boolean));
   main.dataset.view = view;
   if (same) { const now = [...main.querySelectorAll("details")]; if (now.length === opened.length) now.forEach((d, i) => d.open = opened[i]); const h = main.querySelector(".hours"); if (h) h.scrollLeft = side; }
 }
-addEventListener("popstate", e => { state.open = e.state?.pin || null; scrolled.weather = 0; draw(); scrollTo(0, 0); });
+addEventListener("popstate", e => { state.open = e.state?.pin || null; state.day = e.state?.day || null; scrolled.weather = e.state?.y || 0; draw(); if (state.tab === "weather") scrollTo(0, scrolled.weather); });
 
 /* ---------- Radar ---------- */
 const RAD = "https://mesonet.agron.iastate.edu", LAST = 10; // eleven real pictures, five minutes apart; number 10 is the newest. Forecast pictures follow it.
@@ -779,6 +865,8 @@ try { if (sessionStorage.getItem("retry")) { sessionStorage.removeItem("retry");
 document.addEventListener("visibilitychange", () => { if (document.hidden) return pause(); draw(); refresh(); if (state.tab === "radar" && radar.map) freshRadar(); });
 setInterval(() => { if (!document.hidden && state.tab === "radar" && radar.map && !radar.playing && radar.at === LAST) freshRadar(); }, 60e3);
 setInterval(() => { if (!document.hidden && !$("add").open) refresh(); }, FRESH);
+// The countdown keeps time between refreshes.
+setInterval(() => { const w = document.querySelector(".wet"), r = state.reports[state.open || "here"]; if (w && r && !document.hidden) w.replaceChildren(soonRow(r) || ""); }, 60e3);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
