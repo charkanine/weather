@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rowdy Skies</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://basemap.nationalmap.gov https://mesonet.agron.iastate.edu; connect-src 'self' https://mesonet.agron.iastate.edu https://api.weather.gov https://api.open-meteo.com https://air-quality-api.open-meteo.com https://api.zippopotam.us">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://basemap.nationalmap.gov https://mesonet.agron.iastate.edu; connect-src 'self' https://mesonet.agron.iastate.edu https://api.weather.gov https://api.open-meteo.com https://air-quality-api.open-meteo.com https://api.zippopotam.us https://currentuvindex.com https://services.arcgis.com">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
@@ -240,15 +240,51 @@ const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5)
 const periodF = p => !p || typeof p.temperature !== "number" ? null : p.temperatureUnit === "C" ? toF(p.temperature) : p.temperature;
 const periodRain = p => p?.probabilityOfPrecipitation?.value ?? null;
 
-/* model = Open-Meteo, nws = National Weather Service, alerts = null when that check failed */
-function combine({ model, nws, alerts, air, lat, lon, now }) {
+/* Sunrise and sunset for a date and place, worked out here so no source is needed. Null when the sun never crosses the horizon. */
+function sunTimes(day, lat, lon) {
+  const R = Math.PI / 180, midnight = Date.parse(day + "T00:00:00Z"), noon = midnight + (720 - 4 * lon) * 60e3;
+  const event = side => {
+    let t = noon;
+    for (let i = 0; i < 3; i++) { // each pass uses the sun's position at the last guess
+      const c = (t / 864e5 + 2440587.5 - 2451545) / 36525, L = (280.46646 + c * 36000.76983) % 360 * R, M = (357.52911 + c * 35999.05029) * R, e = 0.016708634 - c * 0.000042037;
+      const node = (125.04 - 1934.136 * c) * R, tilt = (23.439291 - c * 0.0130042 + 0.00256 * Math.cos(node)) * R;
+      const long = L + ((1.914602 - c * 0.004817) * Math.sin(M) + 0.019993 * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M) - 0.00569 - 0.00478 * Math.sin(node)) * R;
+      const dec = Math.asin(Math.sin(tilt) * Math.sin(long)), y = Math.tan(tilt / 2) ** 2;
+      const eq = 4 / R * (y * Math.sin(2 * L) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(2 * L) - y * y / 2 * Math.sin(4 * L) - 1.25 * e * e * Math.sin(2 * M));
+      const h = Math.acos(Math.cos(90.833 * R) / (Math.cos(lat * R) * Math.cos(dec)) - Math.tan(lat * R) * Math.tan(dec)) / R;
+      if (isNaN(h)) return null;
+      t = midnight + (720 - 4 * (lon - side * h) - eq) * 60e3;
+    }
+    return t;
+  };
+  return { rise: event(-1), set: event(1) };
+}
+/* Weather Service detail comes as "this value for the next 3 hours". Spread it out to one value per hour. */
+function perHour(layer, change = v => v) {
+  const out = new Map();
+  for (const { validTime, value } of layer?.values || []) {
+    const [start, span] = validTime.split("/"), m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(span || "");
+    if (typeof value !== "number") continue;
+    for (let k = hourKey(Date.parse(start)), n = m ? (+m[1] || 0) * 24 + (+m[2] || 0) : 1; n-- > 0; k++) out.set(k, change(value));
+  }
+  return out;
+}
+
+/* model = Open-Meteo, nws = National Weather Service, alerts = null when that check failed.
+   The rest are backups, used only for what Open-Meteo didn't send: near = airport reading, uv = Current UV Index, epa = AirNow monitor. */
+function combine({ model, nws, alerts, air, near, uv, epa, lat, lon, now }) {
   const zone = nws?.zone || model?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const h = model?.hourly;
   const mh = (h?.time || []).map((s, i) => ({ t: s * 1000, temp: h.temperature_2m[i], rain: h.precipitation_probability[i], code: h.weather_code[i], pressure: h.pressure_msl[i], date: localParts(s * 1000, zone).day, hour: localParts(s * 1000, zone).hour, isDay: h.is_day[i] === 1,
     wind: h.wind_speed_10m?.[i], windFrom: h.wind_direction_10m?.[i], gust: h.wind_gusts_10m?.[i], uv: h.uv_index?.[i] }));
   const byHour = new Map(mh.map(x => [hourKey(x.t), x]));
   const nwsHour = new Map((nws?.hourly || []).map(p => [hourKey(Date.parse(p.startTime)), p]));
-  const k0 = hourKey(now);
+  const k0 = hourKey(now), g = nws?.grid, mph = v => v * 0.621371;
+  const gWind = perHour(g?.windSpeed, mph), gGust = perHour(g?.windGust, mph), gFrom = perHour(g?.windDirection), gFeels = perHour(g?.apparentTemperature, toF), gTemp = perHour(g?.temperature, toF);
+  const uvHour = new Map([uv?.now, ...(uv?.forecast || [])].filter(Boolean).map(x => [hourKey(Date.parse(x.time)), x.uvi]));
+  // The UV forecast can stop partway through its last day. Drop that day, or its peak would read too low.
+  const uvLast = uvHour.size ? localParts(Math.max(...uvHour.keys()) * HOUR, zone) : null;
+  if (uvLast?.hour < 16) for (const k of [...uvHour.keys()]) if (localParts(k * HOUR, zone).day === uvLast.day) uvHour.delete(k);
 
   const num = v => typeof v === "number" ? v : null;
   const all = []; // every hour ahead, for the 24-hour strip and the day details
@@ -256,17 +292,18 @@ function combine({ model, nws, alerts, air, lat, lon, now }) {
     const m = byHour.get(k), n = nwsHour.get(k), temp = mean([m?.temp, periodF(n)]);
     if (temp === null) continue;
     all.push({ t: k * HOUR, temp, rain: mean([m?.rain, periodRain(n)]), sky: skyFromText(n?.shortForecast) || skyFromCode(m?.code) || "cloudy", isDay: m ? m.isDay : n.isDaytime,
-      wind: num(m?.wind), windFrom: num(m?.windFrom), gust: num(m?.gust), uv: num(m?.uv), date: localParts(k * HOUR, zone).day });
+      ...(num(m?.wind) !== null ? { wind: m.wind, windFrom: num(m.windFrom), gust: num(m.gust) } : { wind: num(gWind.get(k)), windFrom: num(gFrom.get(k)), gust: num(gGust.get(k)) }),
+      uv: num(m?.uv) ?? num(uvHour.get(k)), date: localParts(k * HOUR, zone).day });
   }
   const hours = all.filter(x => x.t < (k0 + 24) * HOUR);
   const airHours = (air?.hourly?.time || []).map((s, i) => ({ t: s * 1000, aqi: air.hourly.us_aqi[i] })).filter(x => hourKey(x.t) >= k0);
-  const sunOn = (list, day) => { const s = (list || []).find(x => localParts(x * 1000, zone).day === day); return s ? s * 1000 : null; };
 
-  // Right now: the middle of up to three readings, so one bad number can't skew it.
+  // Right now: the middle of the readings, so one bad number can't skew it.
   const readings = [], cur = model?.current, st = nws?.station, nowPeriod = nwsHour.get(k0);
   if (st) readings.push({ source: st.name, note: `Measured ${Math.round(st.miles)} mi away at ${clock(st.t, zone)}`, temp: st.temp });
   if (periodF(nowPeriod) !== null) readings.push({ source: "National Weather Service", note: "Forecast for this hour", temp: periodF(nowPeriod) });
   if (typeof cur?.temperature_2m === "number") readings.push({ source: "Open-Meteo", note: "Weather model estimate", temp: cur.temperature_2m });
+  if (near && near.id !== st?.id && typeof near.temp === "number") readings.push({ source: near.name, note: `Measured ${Math.round(near.miles)} mi away at ${clock(near.t, zone)}`, temp: near.temp });
   const temp = median(readings.map(r => r.temp));
   if (temp === null) throw new Error("No weather available");
 
@@ -287,25 +324,37 @@ function combine({ model, nws, alerts, air, lat, lon, now }) {
     if (high === null && low === null) continue;
     const ahead = [...dayHours, ...nightHours].filter(x => hourKey(x.t) >= k0);
     const mine = all.filter(x => x.date === day);
-    days.push({ day, high, low, hours: mine.map(({ date, ...x }) => x), sunrise: sunOn(model?.daily?.sunrise, day), sunset: sunOn(model?.daily?.sunset, day),
-      uv: max(mine.map(x => x.uv)), aqi: max(airHours.filter(x => localParts(x.t, zone).day === day).map(x => x.aqi)), rain: mean([max(ahead.map(x => x.rain)), max(periods.map(periodRain))]),
+    days.push({ day, high, low, hours: mine.map(({ date, ...x }) => x), sunrise: sunTimes(day, lat, lon).rise, sunset: sunTimes(day, lat, lon).set,
+      uv: max(mine.map(x => x.uv)), aqi: max(airHours.filter(x => localParts(x.t, zone).day === day).map(x => x.aqi)) ?? (i ? null : num(epa?.aqi)), rain: mean([max(ahead.map(x => x.rain)), max(periods.map(periodRain))]),
       sky: skyFromText(dp?.shortForecast) || skyFromText(np?.shortForecast) || skyFromCode(max(ahead.map(x => x.code))) || "cloudy" });
   }
 
   const p0 = byHour.get(k0)?.pressure, p3 = byHour.get(k0 - 3)?.pressure;
-  const nextOf = list => { const s = (list || []).find(x => x * 1000 > now); return s ? s * 1000 : null; };
+  const nextSun = k => [0, 1].map(i => sunTimes(addDays(today, i), lat, lon)[k]).find(t => t > now) ?? null;
+  // Wind now: Open-Meteo, else a nearby airport, else the Weather Service forecast. Never a mix of two.
+  const measured = [st, near].find(x => typeof x?.wind === "number"), hourWind = { wind: gWind.get(k0), windFrom: gFrom.get(k0), gust: gGust.get(k0) };
+  const air0 = num(cur?.wind_speed_10m) !== null ? { wind: cur.wind_speed_10m, windFrom: cur.wind_direction_10m, gust: cur.wind_gusts_10m } : measured || hourWind;
+  const modelPress = num(cur?.pressure_msl) !== null, shift = num(gFeels.get(k0)) !== null && num(gTemp.get(k0)) !== null ? gFeels.get(k0) - gTemp.get(k0) : null;
+  // Which backups stepped in, for the list of sources.
+  const helped = [], at = x => `measured ${Math.round(x.miles)} mi away`;
+  const windBackup = num(cur?.wind_speed_10m) === null && num(air0.wind) !== null, pressBackup = !modelPress && !!near, both = windBackup && pressBackup && measured?.id === near.id;
+  if (windBackup) helped.push(measured ? { source: measured.name, note: `Wind${both ? " and pressure" : ""}, ${at(measured)}` } : { source: "National Weather Service", note: "Wind forecast for this hour" });
+  if (pressBackup && !both) helped.push({ source: near.name, note: `Pressure, ${at(near)}` });
+  if (uvHour.size && !mh.some(x => num(x.uv) !== null)) helped.push({ source: "Current UV Index", note: "UV forecast" });
+  const airNow = num(air?.current?.us_aqi);
+  if (airNow === null && epa) helped.push({ source: "EPA AirNow", note: `Air quality from ${epa.name}, ${at(epa)}` });
   // Rain in 15-minute steps. Each amount covers the 15 minutes before its time.
   const q = model?.minutely_15, soon = (q?.time || []).map((s, i) => ({ end: s * 1000, mm: q.precipitation[i], sky: skyFromCode(q.weather_code?.[i]) }));
-  return { v: 2, soon, wetNow: st?.text ? WET.includes(skyFromText(st.text)) : null, aqi: num(air?.current?.us_aqi), lat, lon, zone, fetched: now, temp, place: nws?.place || null,
-    feels: num(cur?.apparent_temperature) !== null && num(cur?.temperature_2m) !== null ? temp + cur.apparent_temperature - cur.temperature_2m : null,
+  return { v: 2, soon, wetNow: st?.text ? WET.includes(skyFromText(st.text)) : null, aqi: airNow ?? num(epa?.aqi), helped, lat, lon, zone, fetched: now, temp, place: nws?.place || null,
+    feels: num(cur?.apparent_temperature) !== null && num(cur?.temperature_2m) !== null ? temp + cur.apparent_temperature - cur.temperature_2m : shift === null ? null : temp + shift,
     sky: skyFromText(st?.text) || skyFromText(nowPeriod?.shortForecast) || skyFromCode(cur?.weather_code) || "cloudy",
     isDay: cur ? cur.is_day === 1 : nowPeriod ? nowPeriod.isDaytime : true,
     hours, days, readings, alerts: alerts || [], alertsChecked: !!alerts,
     humidity: median([st?.humidity, nowPeriod?.relativeHumidity?.value, cur?.relative_humidity_2m]),
-    wind: num(cur?.wind_speed_10m), windFrom: num(cur?.wind_direction_10m), gust: num(cur?.wind_gusts_10m),
-    pressure: num(cur?.pressure_msl) === null ? null : cur.pressure_msl * 0.02953,
-    pressureChange: num(p0) !== null && num(p3) !== null ? (p0 - p3) * 0.02953 : null,
-    sunrise: nextOf(model?.daily?.sunrise), sunset: nextOf(model?.daily?.sunset) };
+    wind: num(air0.wind), windFrom: num(air0.windFrom), gust: num(air0.gust),
+    pressure: modelPress ? cur.pressure_msl * 0.02953 : num(near?.pressure),
+    pressureChange: modelPress ? num(p0) !== null && num(p3) !== null ? (p0 - p3) * 0.02953 : null : num(near?.change),
+    sunrise: nextSun("rise"), sunset: nextSun("set") };
 }
 /* The rain countdown: { kind, stops, min } or null when there's nothing worth saying. */
 const WET = ["drizzle", "rain", "thunder", "sleet", "snow"], STEP = 15 * 60e3;
@@ -361,32 +410,62 @@ const quiet = p => p.catch(() => null);
 
 async function getNWS(lat, lon) {
   const p = (await get(`https://api.weather.gov/points/${lat},${lon}`)).properties;
-  const [hourly, daily, station] = await Promise.all([quiet(get(p.forecastHourly)), quiet(get(p.forecast)), quiet(getStation(p.observationStations, lat, lon))]);
+  const [hourly, daily, grid, stations] = await Promise.all([quiet(get(p.forecastHourly)), quiet(get(p.forecast)), quiet(get(p.forecastGridData)), quiet(getStations(p.observationStations, lat, lon))]);
   const near = p.relativeLocation?.properties;
-  return { zone: p.timeZone, place: near?.city ? `${near.city}, ${near.state}` : null, hourly: hourly?.properties.periods, periods: daily?.properties.periods, station };
+  return { zone: p.timeZone, place: near?.city ? `${near.city}, ${near.state}` : null, hourly: hourly?.properties.periods, periods: daily?.properties.periods, grid: grid?.properties, ...stations };
 }
-// The closest official station with a reading under 90 minutes old, within 25 miles.
-async function getStation(url, lat, lon) {
-  for (const f of (await get(url + "?limit=4")).features) {
-    const [slon, slat] = f.geometry.coordinates, miles = milesBetween(lat, lon, slat, slon);
-    if (miles > 25) continue;
-    const o = (await quiet(get(`https://api.weather.gov/stations/${f.properties.stationIdentifier}/observations/latest`)))?.properties;
-    const t = Date.parse(o?.timestamp), c = o?.temperature?.value;
-    if (typeof c === "number" && Date.now() - t < 90 * 60e3) return { name: f.properties.name, miles, t, temp: toF(c), text: o.textDescription, humidity: o.relativeHumidity?.value };
+// The closest official stations within 25 miles, and the first one with a reading under 90 minutes old.
+async function getStations(url, lat, lon) {
+  const list = (await get(url + "?limit=4")).features.map(f => ({ id: f.properties.stationIdentifier, name: f.properties.name, miles: milesBetween(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) })).filter(s => s.miles <= 25);
+  for (const s of list) {
+    const o = (await quiet(get(`https://api.weather.gov/stations/${s.id}/observations/latest`)))?.properties;
+    const t = Date.parse(o?.timestamp), c = o?.temperature?.value, mph = v => typeof v === "number" ? v * 0.621371 : null;
+    if (typeof c === "number" && Date.now() - t < 90 * 60e3) return { list, station: { ...s, t, temp: toF(c), text: o.textDescription, humidity: o.relativeHumidity?.value,
+      wind: mph(o.windSpeed?.value), windFrom: o.windDirection?.value ?? null, gust: mph(o.windGust?.value), sea: o.seaLevelPressure?.value ?? null, alt: o.barometricPressure?.value ?? null } };
   }
-  return null;
+  return { list, station: null };
 }
-const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,wind_direction_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,is_day,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&minutely_15=precipitation,weather_code&forecast_minutely_15=20&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=8&past_days=1`);
+// Backup for pressure and wind: the official station's own numbers, or the same airports by way of Iowa State.
+async function getNearby(nws) {
+  const inches = pa => pa / 3386.389, isNum = v => typeof v === "number", st = nws?.station;
+  let near = null;
+  if (st && (isNum(st.sea) || isNum(st.alt))) near = { ...st, kind: isNum(st.sea) ? "seaLevelPressure" : "barometricPressure", pressure: inches(st.sea ?? st.alt) };
+  else for (const s of (nws?.list || []).slice(0, 3)) {
+    const rows = (await quiet(get(`https://mesonet.agron.iastate.edu/api/1/currents.json?station=${s.id.replace(/^K(?=...$)/, "")}`)))?.data || [];
+    const d = rows.find(x => (isNum(x.mslp) || isNum(x.alti)) && Date.now() - Date.parse(x.utc_valid) < 90 * 60e3);
+    if (!d) continue;
+    near = { ...s, t: Date.parse(d.utc_valid), temp: d.tmpf, wind: isNum(d.sknt) ? d.sknt * 1.15078 : null, windFrom: d.drct, gust: isNum(d.gust) ? d.gust * 1.15078 : null,
+      kind: isNum(d.mslp) ? "seaLevelPressure" : "barometricPressure", pressure: isNum(d.mslp) ? inches(d.mslp * 100) : d.alti };
+    break;
+  }
+  if (!near) return null;
+  // Rising or falling: the same station, same kind of reading, about three hours earlier.
+  const when = m => new Date(near.t - m * 60e3).toISOString().slice(0, 19) + "Z";
+  const old = (await quiet(get(`https://api.weather.gov/stations/${near.id}/observations?start=${when(215)}&end=${when(145)}`)))?.features.map(f => f.properties[near.kind]?.value).find(isNum);
+  return { ...near, change: isNum(old) ? near.pressure - inches(old) : null };
+}
+// Backup for UV. Free, 500 checks a day for each phone.
+const getUV = async (lat, lon) => { const u = await get(`https://currentuvindex.com/api/v1/uvi?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}`); return u.ok ? u : null; };
+// Backup for air quality: the closest working EPA monitor within 30 miles.
+async function getEPA(lat, lon) {
+  const list = (await get(`https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Air_Now_Current_Monitors_Ozone_and_PM/FeatureServer/0/query?f=json&geometry=${lon.toFixed(2)},${lat.toFixed(2)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&distance=30&units=esriSRUnit_StatuteMile&outFields=SiteName,Latitude,Longitude,OZONEPM_AQI,ValidTime&returnGeometry=false`)).features || [];
+  return list.map(f => f.attributes).filter(a => a.OZONEPM_AQI >= 0 && a.OZONEPM_AQI !== null && Date.now() - a.ValidTime < 3 * HOUR)
+    .map(a => ({ name: a.SiteName, aqi: a.OZONEPM_AQI, miles: milesBetween(lat, lon, a.Latitude, a.Longitude) })).sort((a, b) => a.miles - b.miles)[0] || null;
+}
+const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,wind_direction_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,is_day,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index&minutely_15=precipitation,weather_code&forecast_minutely_15=20&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=8&past_days=1`);
 const getAir = (lat, lon) => get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi&hourly=us_aqi&timeformat=unixtime&timezone=auto&forecast_days=7`);
 const getAlerts = async (lat, lon) => (await get(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)).features.map(f => ({ event: f.properties.event, severity: f.properties.severity, headline: f.properties.headline, details: f.properties.description, instruction: f.properties.instruction }));
 
 // If one source is slow, early() gets what the others said after 5 seconds. The full report still follows.
 async function getReport(lat, lon, early) {
   lat = +lat.toFixed(4); lon = +lon.toFixed(4);
-  const got = { model: null, nws: null, alerts: null, air: null }, keep = (k, p) => quiet(p).then(v => { got[k] = v; });
+  const got = { model: null, nws: null, alerts: null, air: null, near: null, uv: null, epa: null }, keep = (k, p) => quiet(p).then(v => { got[k] = v; });
   const report = () => combine({ ...got, lat, lon, now: Date.now() });
   const peek = setInterval(() => { if (!got.alerts || !(got.model || got.nws)) return; clearInterval(peek); try { early(report()); } catch {} }, 5000);
-  try { await Promise.all([keep("model", getModel(lat, lon)), keep("nws", getNWS(lat, lon)), keep("alerts", getAlerts(lat, lon)), keep("air", getAir(lat, lon))]); }
+  const model = keep("model", getModel(lat, lon)), nws = keep("nws", getNWS(lat, lon)), air = keep("air", getAir(lat, lon));
+  // Backups start only when the main source has failed or gone quiet for 3 seconds.
+  const backup = (k, main, name, ask) => Promise.race([main, new Promise(r => setTimeout(r, 3000))]).then(() => got[name] ? null : keep(k, ask()));
+  try { await Promise.all([model, nws, air, keep("alerts", getAlerts(lat, lon)), backup("near", model, "model", () => nws.then(() => getNearby(got.nws))), backup("uv", model, "model", () => getUV(lat, lon)), backup("epa", air, "air", () => getEPA(lat, lon))]); }
   finally { clearInterval(peek); }
   return report();
 }
@@ -651,9 +730,10 @@ function dayPart(r, d) {
     el("p", { className: "note" }, "Wind letters show where it blows from. The arrow points where it's headed."), credit()];
 }
 const sourcesPart = r => el("details", { className: "card sources", style: "margin-top:28px" }, el("summary", {}, "What each source says now"),
-  r.readings.map(x => el("div", { className: "row" }, el("div", { className: "grow" }, x.source, el("small", {}, x.note)), el("strong", { className: "big" }, deg(x.temp)))));
+  r.readings.map(x => el("div", { className: "row" }, el("div", { className: "grow" }, x.source, el("small", {}, x.note)), el("strong", { className: "big" }, deg(x.temp)))),
+  (r.helped || []).map(x => el("div", { className: "row" }, el("div", { className: "grow" }, x.source, el("small", {}, x.note)), el("small", {}, "Backup"))));
 const credit = () => { const a = (t, h) => el("a", { href: h, target: "_blank", rel: "noopener" }, t);
-  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " and its CAMS air quality data (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Radar and radar forecast from the National Weather Service and NOAA by way of Iowa State University. Forecast radar is a computer's best guess. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
+  return el("footer", {}, "Data from the ", a("National Weather Service", "https://www.weather.gov"), " and ", a("Open-Meteo", "https://open-meteo.com"), " and its CAMS air quality data (", a("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), "), combined by this app. Backups: airport readings by way of Iowa State University, ", a("Current UV Index", "https://currentuvindex.com"), " (CC BY 4.0) and early, unchecked readings from ", a("EPA AirNow", "https://www.airnow.gov"), ". Radar and radar forecast from the National Weather Service and NOAA by way of Iowa State University. Forecast radar is a computer's best guess. Sunrise and sunset aren't legal shooting hours. For emergencies, follow official warnings."); };
 
 function pinRow(p) {
   const r = state.reports[p.id];
