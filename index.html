@@ -19,6 +19,10 @@
 :root{--accent:#5cdb5c;--card:#1b1b1b;--line:#333;--dim:#b8b8b8;--blaze:#ff8c1a;color-scheme:dark}
 [data-look=red]{--accent:#ff5147}
 [data-look=blue]{--accent:#4da6ff}
+[data-look=gold]{--accent:#ffd447}
+[data-look=purple]{--accent:#b78cff}
+[data-look=pink]{--accent:#ff7ac0}
+[data-look=teal]{--accent:#35dccb}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:#000}
@@ -69,9 +73,9 @@ button.row:first-child{border-top:0}
 .day{width:66px;flex:none;font-weight:700}
 .pick .tick{color:var(--accent);font-size:26px;font-weight:800}
 .remove{background:none;border:2px solid #666;border-radius:12px;font-size:17px;font-weight:700;min-height:48px;padding:0 14px;flex:none}
-.look{display:flex;gap:10px;padding:12px 0}
-.look button{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:none;font-weight:700}
-.look button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.look{position:relative}
+.look select{appearance:none;-webkit-appearance:none;font:inherit;font-weight:700;color:var(--accent);background:var(--card);border:2px solid var(--accent);border-radius:12px;width:100%;min-height:56px;padding:0 48px 0 16px;cursor:pointer}
+.look::after{content:"";position:absolute;right:20px;top:20px;width:10px;height:10px;border:solid var(--accent);border-width:0 3px 3px 0;transform:rotate(45deg);pointer-events:none}
 .solid{background:var(--accent);color:#000;border:0;border-radius:12px;font-weight:800;min-height:54px;padding:0 20px;width:100%}
 .solid:disabled{opacity:.45}
 .plain{background:none;border:2px solid #666;border-radius:12px;font-weight:700;min-height:54px;padding:0 20px;width:100%}
@@ -307,15 +311,16 @@ const state = { here: read("here", null), pins: read("pins", []), reports: read(
 /* ---------- Loading ---------- */
 const FRESH = 10 * 60e3;
 const current = p => p.id === "here" ? state.here && state.here.lat === p.lat && state.here.lon === p.lon : state.pins.some(x => x.id === p.id);
+const loaded = () => state.tab === "settings" || draw(); // Settings shows no weather, and a redraw would shut an open drop-down
 async function load(place, force) {
   const r = state.reports[place.id], ticket = `${place.id}@${place.lat},${place.lon}`;
   if (state.busy[ticket] || (!force && r && Date.now() - r.fetched < FRESH)) return;
-  state.busy[ticket] = true; draw();
+  state.busy[ticket] = true; loaded();
   try {
     const report = await getReport(place.lat, place.lon);
     if (current(place)) { state.reports[place.id] = report; delete state.failed[place.id]; save("reports2", state.reports); }
   } catch { if (current(place)) state.failed[place.id] = true; }
-  finally { delete state.busy[ticket]; draw(); }
+  finally { delete state.busy[ticket]; loaded(); }
 }
 function locate(tapped, coarse) {
   if (!navigator.geolocation) { state.loc = "failed"; return draw(); }
@@ -327,9 +332,9 @@ function locate(tapped, coarse) {
     if (ask !== state.ask) return;
     state.loc = "ready"; state.rough = c.accuracy > 3000;
     const old = state.here;
-    if (old && !old.zip && state.reports.here && milesBetween(old.lat, old.lon, c.latitude, c.longitude) < .5) return load(old);
+    if (old && !old.zip && state.reports.here && milesBetween(old.lat, old.lon, c.latitude, c.longitude) < .5) { draw(); return load(old); }
     if (old) delete state.reports.here; // moved: never show the old spot's weather as here
-    state.here = { id: "here", lat: c.latitude, lon: c.longitude }; save("here", state.here);
+    state.here = { id: "here", lat: c.latitude, lon: c.longitude }; save("here", state.here); draw();
     load(state.here, true);
   }, e => {
     if (ask !== state.ask) return;
@@ -562,6 +567,8 @@ function removePin(p) {
   state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); draw();
 }
 const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
+// Each color has a matching [data-look] line in the styles. No orange: that means a weather alert.
+const LOOKS = ["green", "red", "blue", "gold", "purple", "pink", "teal"];
 function settings() {
   const h = state.here, choice = (on, name, note, onclick) => el("button", { className: "row pick", "aria-pressed": on, onclick },
     el("div", { className: "grow" }, el("strong", {}, name), note && el("small", {}, note)), on && el("span", { className: "tick", "aria-hidden": "true" }, "✓"));
@@ -577,7 +584,8 @@ function settings() {
     el("div", { className: "card" }, state.pins.map(p => el("div", { className: "row" },
       el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip)),
       el("button", { className: "remove", "aria-label": `Remove ${p.name || p.city}`, onclick: () => removePin(p) }, "Remove"))), addRow()),
-    el("h2", {}, "Color"), el("div", { className: "look" }, ["green", "red", "blue"].map(c => el("button", { "aria-pressed": state.look === c, onclick: () => { state.look = c; save("look", c); draw(); } }, c[0].toUpperCase() + c.slice(1))))];
+    el("h2", {}, "Color"), el("div", { className: "look" }, el("select", { "aria-label": "Color", onchange: e => { state.look = e.target.value; save("look", state.look); document.documentElement.dataset.look = state.look; } },
+      LOOKS.map(c => el("option", { value: c, selected: c === state.look }, c[0].toUpperCase() + c.slice(1)))))];
 }
 function detail(p) {
   const r = state.reports[p.id];
