@@ -596,8 +596,8 @@ function removePin(p) {
   state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); draw();
 }
 const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
-// Each color has a matching [data-look] line in the styles. No orange: that means a weather alert.
-const LOOKS = ["daylight", "red", "blue", "gold", "lavender", "camo", "teal", "frosty"];
+// The names people see. The short word before each one is what phones save, so keep it when renaming; it also has a matching [data-look] line in the styles. No orange: that means a weather alert.
+const LOOKS = { camo: "Expedition", red: "July in Florida", blue: "Stormrider", gold: "Golden Hour", teal: "Mist Whisper", lavender: "Northern Haze", frosty: "Black Ice", daylight: "Everest" };
 function settings() {
   const h = state.here, choice = (on, name, note, onclick) => el("button", { className: "row pick", "aria-pressed": on, onclick },
     el("div", { className: "grow" }, el("strong", {}, name), note && el("small", {}, note)), on && el("span", { className: "tick", "aria-hidden": "true" }, "✓"));
@@ -614,7 +614,7 @@ function settings() {
       el("div", { className: "grow" }, el("strong", {}, p.name || p.city), el("small", {}, p.name ? `${p.city} ${p.zip}` : p.zip)),
       el("button", { className: "remove", "aria-label": `Remove ${p.name || p.city}`, onclick: () => removePin(p) }, "Remove"))), addRow()),
     el("h2", {}, "Color"), el("div", { className: "look" }, el("select", { "aria-label": "Color", onchange: e => { state.look = e.target.value; save("look", state.look); paint(); } },
-      LOOKS.map(c => el("option", { value: c, selected: c === state.look }, c[0].toUpperCase() + c.slice(1)))))];
+      Object.entries(LOOKS).map(([c, name]) => el("option", { value: c, selected: c === state.look }, name))))];
 }
 function detail(p) {
   const r = state.reports[p.id];
