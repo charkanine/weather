@@ -341,17 +341,20 @@ function moonIndex(t) { const p = (t / 1000 - 947182440) / (29.530588853 * 86400
 /* ---------- end of forecast maths ---------- */
 
 /* ---------- Getting the data ---------- */
+const waiting = new Set(); // requests still waiting on an answer
 async function get(url) {
   for (let attempt = 0; ; attempt++) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    const stop = new AbortController(); waiting.add(stop);
+    const timer = setTimeout(() => stop.abort(), 15000);
     try {
       const r = await fetch(url, { signal: stop.signal });
       if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
       return await r.json();
     } catch (e) {
-      if (attempt >= 1 || e.status === 404) throw e;
+      if (stop.stale) attempt = -1; // the phone slept through this one, so it doesn't count as a try
+      else if (attempt >= 1 || e.status === 404) throw e;
       await new Promise(r => setTimeout(r, 700));
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); waiting.delete(stop); }
   }
 }
 const quiet = p => p.catch(() => null);
@@ -377,10 +380,15 @@ const getModel = (lat, lon) => get(`https://api.open-meteo.com/v1/forecast?latit
 const getAir = (lat, lon) => get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi&hourly=us_aqi&timeformat=unixtime&timezone=auto&forecast_days=7`);
 const getAlerts = async (lat, lon) => (await get(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)).features.map(f => ({ event: f.properties.event, severity: f.properties.severity, headline: f.properties.headline, details: f.properties.description, instruction: f.properties.instruction }));
 
-async function getReport(lat, lon) {
+// If one source is slow, early() gets what the others said after 5 seconds. The full report still follows.
+async function getReport(lat, lon, early) {
   lat = +lat.toFixed(4); lon = +lon.toFixed(4);
-  const [model, nws, alerts, air] = await Promise.all([quiet(getModel(lat, lon)), quiet(getNWS(lat, lon)), quiet(getAlerts(lat, lon)), quiet(getAir(lat, lon))]);
-  return combine({ model, nws, alerts, air, lat, lon, now: Date.now() });
+  const got = { model: null, nws: null, alerts: null, air: null }, keep = (k, p) => quiet(p).then(v => { got[k] = v; });
+  const report = () => combine({ ...got, lat, lon, now: Date.now() });
+  const peek = setInterval(() => { if (!got.alerts || !(got.model || got.nws)) return; clearInterval(peek); try { early(report()); } catch {} }, 5000);
+  try { await Promise.all([keep("model", getModel(lat, lon)), keep("nws", getNWS(lat, lon)), keep("alerts", getAlerts(lat, lon)), keep("air", getAir(lat, lon))]); }
+  finally { clearInterval(peek); }
+  return report();
 }
 
 /* ---------- What's saved on this phone ---------- */
@@ -398,10 +406,20 @@ async function load(place, force) {
   if (state.busy[ticket] || (!force && r?.v === 2 && Date.now() - r.fetched < FRESH)) return;
   state.busy[ticket] = true; loaded();
   try {
-    const report = await getReport(place.lat, place.lon);
-    if (current(place)) { state.reports[place.id] = report; delete state.failed[place.id]; save("reports2", state.reports); }
+    const show = report => { if (current(place)) { state.reports[place.id] = report; delete state.failed[place.id]; save("reports2", state.reports); } };
+    show(await getReport(place.lat, place.lon, report => { const had = state.reports[place.id]; if (!had || Date.now() - had.fetched >= FRESH) { show(report); loaded(); } }));
   } catch { if (current(place)) state.failed[place.id] = true; }
   finally { delete state.busy[ticket]; loaded(); }
+  if (current(place)) again(place);
+}
+// A phone that just woke up often has no signal for a few seconds. Keep trying, further apart each time,
+// until both the weather and the alert check come through.
+const RETRY = [3, 8, 20, 60, 120], tries = {}, retryTimer = {};
+function again(place) {
+  const id = place.id; clearTimeout(retryTimer[id]);
+  if (!state.failed[id] && state.reports[id]?.alertsChecked) { delete tries[id]; return; }
+  const n = tries[id] || 0; if (n >= RETRY.length) return;
+  retryTimer[id] = setTimeout(() => { if (document.hidden || !current(place)) return; tries[id] = n + 1; load(place, true); }, RETRY[n] * 1000);
 }
 function locate(tapped, coarse) {
   if (!navigator.geolocation) { state.loc = "failed"; return draw(); }
@@ -425,7 +443,8 @@ function locate(tapped, coarse) {
     draw();
   }, { enableHighAccuracy: !coarse, timeout: 15000, maximumAge: coarse ? 1800000 : 120000 });
 }
-function refresh(force) { if (state.here) load(state.here, force); state.pins.forEach(p => load(p, force)); locate(); }
+let checked = 0; // when everything was last checked
+function refresh(force) { checked = Date.now(); for (const id in tries) delete tries[id]; if (state.here) load(state.here, force); state.pins.forEach(p => load(p, force)); locate(); }
 
 /* ---------- Drawing ---------- */
 const $ = id => document.getElementById(id);
@@ -862,9 +881,14 @@ history.scrollRestoration = "manual";
 history.replaceState(null, "");
 draw(); tabsBar(); refresh();
 try { if (sessionStorage.getItem("retry")) { sessionStorage.removeItem("retry"); setTab("settings"); locate(true); } } catch {}
-document.addEventListener("visibilitychange", () => { if (document.hidden) return pause(); draw(); refresh(); if (state.tab === "radar" && radar.map) freshRadar(); });
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hiddenAt = Date.now(); return pause(); }
+  if (Date.now() - hiddenAt > 5000) waiting.forEach(w => { w.stale = true; w.abort(); }); // requests from before the phone slept are dead: start them over
+  draw(); refresh(); if (state.tab === "radar" && radar.map) freshRadar(); });
 setInterval(() => { if (!document.hidden && state.tab === "radar" && radar.map && !radar.playing && radar.at === LAST) freshRadar(); }, 60e3);
-setInterval(() => { if (!document.hidden && !$("add").open) refresh(); }, FRESH);
+// Goes by the clock, because timers stop while the phone sleeps.
+setInterval(() => { if (!document.hidden && !$("add").open && Date.now() - checked >= FRESH) refresh(); }, 30e3);
+addEventListener("online", () => { if (!document.hidden && !$("add").open) refresh(); });
 // The countdown keeps time between refreshes.
 setInterval(() => { const w = document.querySelector(".wet"), r = state.reports[state.open || "here"]; if (w && r && !document.hidden) w.replaceChildren(soonRow(r) || ""); }, 60e3);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
