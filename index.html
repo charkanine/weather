@@ -66,7 +66,9 @@ svg{color:var(--accent);display:block}
 .amp::after{content:"";position:absolute;left:28px;right:28px;bottom:-9px;height:8px;opacity:.6;background:linear-gradient(90deg,var(--rim) 30px,transparent 30px calc(100% - 30px),var(--rim) calc(100% - 30px))}
 .amp>div{border:1px solid var(--rim);border-radius:12px;box-shadow:inset 0 1px 5px var(--soft);background:repeating-linear-gradient(45deg,var(--weave) 0 1px,transparent 1px 6px),repeating-linear-gradient(-45deg,var(--weave) 0 1px,transparent 1px 6px),var(--pane)}
 .amp svg{width:100%;height:42px;padding:8px 10px;border-bottom:1px solid var(--line)}
-.amp .rowdy{padding:12px 16px 14px;overflow-wrap:anywhere}
+.amp .rowdy{display:flow-root;padding:12px 16px 12px;overflow-wrap:anywhere}
+/* The emblem shares the last line when there's room, and drops below it when there isn't. */
+.amp .badge{float:right;width:66px;height:28px;padding:0;border:0;margin:7px -6px -4px 12px;overflow:visible;filter:drop-shadow(0 1px 1px var(--soft))}
 .sky{font-size:26px;font-weight:800}
 .sub{color:var(--dim)}
 .sub b{color:var(--fg)}
@@ -686,11 +688,14 @@ function eppy() {
   b.innerHTML = `<svg class="eppy" viewBox="0 -20 300 452" role="img" aria-label="Eppy the guitar god" stroke-linecap="round" stroke-linejoin="round">${EPPY}</svg>`;
   return b.firstChild;
 }
+// The emblem on the amp: our own slanted lettering, with the Y's tail swept back under the name.
+const BADGE = '<g transform="skewX(-14)"><path d="M29 5H14V28H28M14 16H26M37 28V5H47a7 7 0 0 1 0 14H37M62 28V5H72a7 7 0 0 1 0 14H62M85 5L93 17L104 5" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round"/><path d="M90.500 15H96V31Q96 36 89 36Q48 34 8 42Q46 30 86 30.500Q90.500 30.500 90.500 27z" fill="currentColor"/></g>';
 function amp(line) {
   const knob = (turn, i) => `<g transform="translate(${15 + i * 31} 13)"><circle r="10" fill="var(--knob)" stroke="currentColor" stroke-width="2"/><path d="M0 -2V-8" transform="rotate(${turn})" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></g>`;
-  const panel = document.createElement("span");
+  const panel = document.createElement("span"), badge = document.createElement("span");
+  badge.innerHTML = `<svg class="badge" viewBox="0 0 102 43" aria-hidden="true">${BADGE}</svg>`;
   panel.innerHTML = `<svg viewBox="0 0 300 26" aria-hidden="true">${[-40, 20, -10, 55, 0, -60].map(knob).join("")}<rect x="222" y="6" width="26" height="14" rx="7" fill="var(--knob)" stroke="currentColor" stroke-width="2"/><circle cx="241" cy="13" r="4" fill="currentColor"/><circle cx="277" cy="13" r="9" fill="currentColor" opacity=".25"/><circle cx="277" cy="13" r="5" fill="currentColor"/></svg>`;
-  return el("div", { className: "amp" }, el("div", {}, panel.firstChild, el("p", { className: "rowdy" }, line)));
+  return el("div", { className: "amp" }, el("div", {}, panel.firstChild, el("p", { className: "rowdy" }, line, badge.firstChild)));
 }
 function nowPart(r, id) {
   const d = r.days[0], busy = Object.keys(state.busy).some(k => k.startsWith(id + "@"));
