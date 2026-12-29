@@ -16,17 +16,21 @@
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--accent:#5cdb5c;--card:#1b1b1b;--line:#333;--dim:#b8b8b8;--blaze:#ff8c1a;color-scheme:dark}
-[data-look=red]{--accent:#ff5147}
-[data-look=blue]{--accent:#4da6ff}
-[data-look=gold]{--accent:#ffd447}
-[data-look=purple]{--accent:#b78cff}
-[data-look=pink]{--accent:#ff7ac0}
-[data-look=teal]{--accent:#35dccb}
+:root{--blaze:#ff8c1a;--line:rgba(255,255,255,.2);--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));
+ --dim:hsl(var(--h) calc(28%*var(--s)) 90%);--cut:hsl(var(--h) calc(24%*var(--s)) 20%);--glow:hsl(var(--h) calc(50%*var(--s)) var(--l));--glow2:hsl(var(--h) calc(48%*var(--s)) calc(var(--l)*.82));color-scheme:dark}
+/* Each color is a glass tint: --h hue, --s strength (0 is gray), --l how bright the glow is. Keep the glow dark enough to read small text over it. */
+[data-look=green]{--accent:#b0f5b0;--h:130;--s:1;--l:21%}
+[data-look=red]{--accent:#ffb0a9;--h:2;--s:1.2;--l:23%}
+[data-look=blue]{--accent:#cfeaff;--h:207;--s:1;--l:28%}
+[data-look=gold]{--accent:#ffe28a;--h:44;--s:1.2;--l:21%}
+[data-look=purple]{--accent:#dac6ff;--h:264;--s:1;--l:30%}
+[data-look=pink]{--accent:#ffc0e1;--h:325;--s:1;--l:27%}
+[data-look=teal]{--accent:#a8f5ec;--h:176;--s:1;--l:21%}
+[data-look=frosty]{--accent:#f2f2f2;--h:0;--s:0;--l:27%}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:#000}
-body{background:#000;color:#fff;font:400 20px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+body{color:#fff;font:400 20px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
  max-width:620px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
@@ -117,18 +121,16 @@ a{color:var(--accent)}
 #rslide{display:block;width:100%;height:44px;padding:0;border:0;min-height:0;background:none;accent-color:var(--accent)}
 .scale{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim);margin-top:8px}
 .scale i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#5b8fc0,#2f9e2f,#1d6b1d,#f0c419,#ef7d1a,#d92323,#c026d3)}
-/* Glass: see-through panels over a soft glow, with icy accents. Alerts stay solid orange. */
-[data-look=glass]{--accent:#cfeaff;--card:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));--line:rgba(255,255,255,.2);--dim:#dde5ec;--cut:#26323e}
-[data-look=glass] body{background:none}
-[data-look=glass] body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(75% 38% at 95% 16%,#234a6a,transparent),radial-gradient(85% 42% at 0% 52%,#1f3c58,transparent),radial-gradient(80% 38% at 100% 90%,#274a66,transparent),#000}
-[data-look=glass] :is(.card,.look select,dialog,.plain,.remove){border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 24px rgba(0,0,0,.35)}
-[data-look=glass] :is(.plain,.remove){background:rgba(255,255,255,.1)}
-[data-look=glass] :is(#tabs,dialog){-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
-[data-look=glass] #tabs{background:rgba(14,22,30,.72);border-top-color:rgba(255,255,255,.3)}
-[data-look=glass] #tabs button{color:#9db0c0}
-[data-look=glass] #tabs [aria-current=page]{color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
-[data-look=glass] dialog{background:rgba(24,36,48,.88)}
-[data-look=glass] #rbar{background:linear-gradient(#22303d,#0f161d)}
+/* Glass: see-through panels over a soft glow. Alerts stay solid orange. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(75% 38% at 95% 16%,var(--glow),transparent),radial-gradient(85% 42% at 0% 52%,var(--glow2),transparent),radial-gradient(80% 38% at 100% 90%,var(--glow),transparent),#000}
+:is(.card,.look select,dialog,.plain,.remove){border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 24px rgba(0,0,0,.35)}
+:is(.plain,.remove){background:rgba(255,255,255,.1)}
+:is(#tabs,dialog){-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+#tabs{background:hsl(var(--h) calc(36%*var(--s)) 9%/.72);border-top-color:rgba(255,255,255,.3)}
+#tabs button{color:hsl(var(--h) calc(22%*var(--s)) 69%)}
+#tabs [aria-current=page]{color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+dialog{background:hsl(var(--h) calc(33%*var(--s)) 14%/.88)}
+#rbar{background:linear-gradient(hsl(var(--h) calc(28%*var(--s)) 19%),hsl(var(--h) calc(32%*var(--s)) 7%))}
 </style>
 </head>
 <body>
@@ -318,7 +320,7 @@ async function getReport(lat, lon) {
 /* ---------- What's saved on this phone ---------- */
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const state = { here: read("here", null), pins: read("pins", []), reports: read("reports2", {}), look: read("look", "green"), failed: {}, busy: {}, loc: "finding", tab: "weather", rough: false, open: null };
+const state = { here: read("here", null), pins: read("pins", []), reports: read("reports2", {}), look: read("look", "green").replace("glass", "frosty"), failed: {}, busy: {}, loc: "finding", tab: "weather", rough: false, open: null };
 
 /* ---------- Loading ---------- */
 const FRESH = 10 * 60e3;
@@ -579,8 +581,8 @@ function removePin(p) {
   state.pins = state.pins.filter(x => x.id !== p.id); delete state.reports[p.id]; save("pins", state.pins); save("reports2", state.reports); draw();
 }
 const addRow = () => el("button", { className: "row link", style: "color:var(--accent)", onclick: () => openAdd() }, "+ Add a ZIP code");
-// Each color has a matching [data-look] line in the styles. No orange: that means a weather alert.
-const LOOKS = ["green", "red", "blue", "gold", "purple", "pink", "teal", "glass"];
+// Each color has a matching [data-look] line in the styles. Frosty used to be called glass. No orange: that means a weather alert.
+const LOOKS = ["green", "red", "blue", "gold", "purple", "pink", "teal", "frosty"];
 function settings() {
   const h = state.here, choice = (on, name, note, onclick) => el("button", { className: "row pick", "aria-pressed": on, onclick },
     el("div", { className: "grow" }, el("strong", {}, name), note && el("small", {}, note)), on && el("span", { className: "tick", "aria-hidden": "true" }, "✓"));
